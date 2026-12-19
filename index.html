@@ -508,38 +508,34 @@ function drawBoatInfo(){
  $('boatInfo').innerHTML=`<p><b>O que muda com o barco?</b></p><p>A previsão é a mesma. O que muda é o limite de vento, rajada e onda para o mar ser bom, de atenção ou ruim para o seu barco.</p><p>Para <b>${esc(b.n)}</b>, hora boa é vento até ${b.good.ws} nós, rajada até ${b.good.wg} nós e ondas até ${num(b.good.wh,1)} m. Acima de ${b.warn.ws} nós, rajada de ${b.warn.wg} nós ou ondas de ${num(b.warn.wh,1)} m, é mar ruim.</p>`;
 }
 const NAVY_LINKS=`<div class="links" style="margin-top:12px"><a href="https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo" target="_blank" rel="noopener">Avisos de mau tempo na Marinha</a><a href="https://www.marinha.mil.br/chm/dados-do-smm-meteoromarinha/previsao-48-horas" target="_blank" rel="noopener">Boletim Meteoromarinha</a></div>`;
+let boletim=null;
+async function loadBulletin(){
+ try{
+  const r=await fetch('boletim.json',{cache:'no-store'});
+  if(r.ok) boletim=await r.json();
+ }catch(e){boletim=null}
+ drawBulletin();
+}
 function drawBulletin(){
  const p=curPlace(),a=AREAS.find(x=>x.id===areaFor(p.lat,p.lon));
  let body='';
- if(st.bulletinLive==='ok'){
-  body=`<span class="tag unknown">Confira o aviso na fonte oficial</span><p>Consegui ler a página de avisos da Marinha, mas não interpreto o texto por você: abra o link oficial abaixo e veja se há aviso vigente para a área ${a.name} antes de sair.</p>`;
- }else if(today()==='2026-12-19'){
-  // cópia conferida na fonte oficial em 19/12/2026 às 13:55 (Brasília); só vale neste dia
-  if(a.id==='C'){
-   body=`<span class="tag ok">Sem aviso de mau tempo para a área Charlie na conferência</span>
-   <p>Nenhum aviso listado para a área Charlie nesta conferência. Há avisos em outras áreas: Alfa, Bravo e Sul Oceânica.</p>
-   <p><b>Texto oficial para a área Charlie</b> — válido de 19/12 21:00 até 20/12 21:00 (horário de Brasília):</p>
-   <blockquote>PANCADAS DE CHUVA. VENTO NE/NW 2/3. ONDAS DE S/SE 0.5/1.5. VISIBILIDADE MODERADA DURANTE AS PANCADAS.</blockquote>
-   <p class="note">Cópia conferida na fonte oficial em 19/12/2026 às 13:55 (horário de Brasília). A Marinha bloqueia a leitura automática por outros sites, então pode ter atualização depois dessa hora — confira no link oficial antes de sair.</p>`;
-  }else if(a.id==='A'||a.id==='B'){
-   body=`<span class="tag bad">Há aviso de mau tempo para a área ${a.name} na conferência</span>
-   <p>Na conferência de 19/12/2026 às 13:55 (horário de Brasília), havia avisos vigentes para Alfa, Bravo e Sul Oceânica. Leia o texto do aviso no link oficial antes de sair.</p>`;
+ const idadeH=boletim?(Date.now()-Date.parse(boletim.conferido_em_utc))/36e5:1e9;
+ if(boletim && idadeH<3){
+  const lista=(boletim.avisos_por_area||{})[a.name.toUpperCase()]||[];
+  const hora=new Date(boletim.conferido_em_utc).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  if(lista.length){
+   body=`<span class="tag bad">Há aviso de mau tempo para a área ${a.name}</span>`+
+    lista.map(t=>`<blockquote>${esc(t)}</blockquote>`).join('')+
+    `<p class="note">Conferido na fonte oficial em ${hora}. Confira no link oficial antes de sair.</p>`;
   }else{
-   body=`<span class="tag unknown">Confira o aviso na fonte oficial</span>
-   <p>Na conferência de 19/12/2026 às 13:55 (horário de Brasília), os avisos listados eram para Alfa, Bravo e Sul Oceânica; a área ${a.name} não aparecia nessa lista. A Marinha bloqueia a leitura automática por outros sites, então confirme no link oficial antes de sair.</p>`;
+   body=`<span class="tag ok">Sem aviso de mau tempo para a área ${a.name}</span>
+   <p>Nenhum aviso listado para a área ${a.name} na conferência de ${hora} (fonte oficial da Marinha, atualização automática de hora em hora).</p>`;
   }
  }else{
   body=`<span class="tag unknown">Não consegui confirmar o aviso aqui</span>
-  <p>A Marinha bloqueia a leitura automática do boletim por outros sites, então este site não afirma se há ou não aviso de mau tempo vigente. Confira nos links oficiais abaixo antes de sair.</p>`;
+  <p>O boletim automático está atrasado ou indisponível, então este site não afirma se há ou não aviso vigente. Confira nos links oficiais abaixo antes de sair.</p>`;
  }
  $('bulletin').innerHTML=`<h2>Boletim da Marinha — hoje</h2><p><b>${esc(p.n)}</b> fica na <b>área ${a.name}</b> (${esc(a.lim)}).</p>${body}${NAVY_LINKS}`;
-}
-async function tryBulletinLive(){
- try{
-  const r=await fetch('https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo',{mode:'cors'});
-  st.bulletinLive=r.ok?'ok':'blocked';
- }catch(e){st.bulletinLive='blocked'}
- drawBulletin();
 }
 function drawAll(){drawQuick();drawDays();drawHero();drawBulletin();drawBoatInfo();drawMap();drawArea();drawHours();drawTides();drawMoon()}
 
@@ -602,7 +598,7 @@ $('boat').innerHTML=BOATS.map(b=>`<option value="${b.id}">${esc(b.n)}</option>`)
 $('boat').value=st.boat;
 fillPlaces();drawQuick();drawMap();drawBulletin();drawBoatInfo();
 refreshPlace();
-tryBulletinLive();
+loadBulletin();
 loadAreas().then(o=>{st.areas=o;drawArea()}).catch(()=>{st.areas=null;st.areasFailed=true;drawArea()});
 }
 </script>
