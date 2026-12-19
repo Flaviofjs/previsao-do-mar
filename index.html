@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Previsão do mar</title>
+<meta name="claude:search" content="Site simples de previsão do mar para quem sai de barco no litoral do Brasil. Mostra um aviso se vale a pena sair e qual lado da ilha fica mais abrigado, com vento, ondas, maré e fase da lua, e um mini mapa com as áreas de previsão da Marinha (Alfa a Hotel). Parecido com um boletim náutico ou painel de surf e pesca.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f7f8,#0b1a22);--card:light-dark(#ffffff,#112631);--ink:light-dark(#0d2430,#e6f0f3);--mute:light-dark(#4f6672,#9fb6c0);
+--sea:light-dark(#0e5a7a,#0e4a63);--sea2:light-dark(#d8ebf2,#15384a);--land:light-dark(#e9e2cf,#2a3a34);--line:light-dark(#d3dfe4,#23414f);
+--flag:#ffc400;--ok:light-dark(#127a3e,#3ccf7c);--warn:light-dark(#a35b00,#ffb547);--bad:light-dark(#b3261e,#ff6b62)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h2{font-size:28px;margin-bottom:10px}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{background:var(--sea);color:#fff}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:16px}
+.top h1{font-size:34px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,input,button{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+header select{border:0}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+.hero{background:var(--sea);color:#fff;padding-bottom:28px}
+.days{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.days button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3)}
+.days button[aria-pressed=true]{background:#fff;color:var(--sea);font-weight:600}
+.verdict{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:stretch}
+@media(max-width:760px){.verdict{grid-template-columns:minmax(0,1fr)}}
+.big{border-radius:14px;padding:22px;background:#fff;color:#0d2430}
+.big .tag{display:inline-block;font:700 15px Barlow;padding:4px 10px;border-radius:99px;color:#fff;margin-bottom:10px}
+.big h2{font-size:clamp(36px,6vw,52px);margin-bottom:12px}
+.big p{margin:6px 0;font-size:17px}
+.side{border-radius:14px;padding:18px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25)}
+.side h3{font-size:22px;margin-bottom:8px}
+.isle{width:100%;max-width:260px;display:block;margin:6px auto 0}
+.note{font-size:13px;opacity:.85}
+.banner{background:var(--flag);color:#1b1b1b;padding:10px 16px;font-weight:500}
+main section{padding-block:28px;border-bottom:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+#map{width:100%;height:auto;display:block;max-height:560px}
+#map .land{fill:var(--land);stroke:var(--mute);stroke-width:.6}
+#map .seg{fill:none;stroke-width:6;stroke-linecap:round;cursor:pointer}
+#map .lbl{cursor:pointer}
+#map .lbl circle{stroke:#fff;stroke-width:1.5}
+#map .lbl text{font:700 11px Barlow;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#map .sel circle{stroke:var(--ink);stroke-width:3}
+#map .me{fill:var(--flag);stroke:#000;stroke-width:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.chips button{min-height:36px;padding:0 10px}
+.chips button[aria-pressed=true]{background:var(--sea);color:#fff;border-color:var(--sea)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+.lv{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.l0{background:var(--ok)}.l1{background:var(--warn)}.l2{background:var(--bad)}
+.t0{color:var(--ok)}.t1{color:var(--warn)}.t2{color:var(--bad)}
+.arrow{display:inline-block;font-weight:700}
+.tides{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.tides h3{font-size:20px;margin-bottom:6px}
+.tides ul{list-style:none;padding:0;margin:0}
+.tides li{padding:4px 0;border-bottom:1px dashed var(--line)}
+.moon{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.moon svg{width:96px;height:96px;flex:none}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;background:var(--sea);color:#fff;text-decoration:none;font-weight:500}
+footer{padding:24px 0 40px;font-size:14px;color:var(--mute)}
+details{margin-top:10px}
+.custom{display:none;gap:8px;flex-wrap:wrap;margin-top:8px}
+.custom.on{display:flex}
+.custom input{width:130px}
+.quickWrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:16px}
+.quickWrap .qlabel{font-size:13px;opacity:.85}
+#quick{display:flex;flex-wrap:wrap;gap:6px}
+#quick button{min-height:38px;padding:0 12px;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);font-size:15px}
+#quick button[aria-pressed=true]{background:#fff;color:var(--sea);font-weight:600}
+.boatWrap{position:relative;display:inline-flex;align-items:center;gap:6px}
+#boatInfoBtn{width:44px;height:44px;min-height:44px;border-radius:50%;padding:0;font-weight:700;font-style:italic;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.45)}
+#boatInfo{position:absolute;top:calc(100% + 8px);right:0;z-index:20;width:min(320px,86vw);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:15px}
+#boatInfo[hidden]{display:none}
+#boatInfo p{margin:0 0 8px}
+#boatInfo p:last-child{margin:0}
+.bulletin .tag{display:inline-block;font:700 15px Barlow;padding:4px 12px;border-radius:99px;color:#fff;margin:6px 0 10px}
+.bulletin .tag.ok{background:var(--ok)}
+.bulletin .tag.bad{background:var(--bad)}
+.bulletin .tag.unknown{background:var(--warn)}
+.bulletin blockquote{margin:10px 0;padding:14px 16px;background:var(--sea2);border-radius:10px;font-weight:500}
+.contact{text-align:left}
+.contact h2{font-size:34px}
+.contact p{font-size:18px;max-width:640px}
+.contact .whats{display:inline-flex;align-items:center;min-height:52px;padding:0 22px;border-radius:10px;background:#1faa55;color:#fff;text-decoration:none;font-weight:700;font-size:18px;margin-top:8px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+ <div class="wrap top">
+  <h1>Previsão do mar</h1>
+  <div class="ctrl">
+   <label for="place" class="note">Local</label>
+   <select id="place"></select>
+   <label for="boat" class="note">Barco</label>
+   <span class="boatWrap">
+    <select id="boat"></select>
+    <button id="boatInfoBtn" type="button" aria-label="O que muda com o barco" aria-expanded="false" aria-controls="boatInfo">i</button>
+    <span id="boatInfo" role="note" hidden></span>
+   </span>
+  </div>
+ </div>
+ <div class="wrap quickWrap">
+  <span class="qlabel">Busca rápida</span>
+  <div id="quick" role="group" aria-label="Locais de busca rápida"></div>
+ </div>
+ <div class="wrap custom" id="customBox">
+  <input id="cname" placeholder="Nome do lugar" aria-label="Nome do lugar">
+  <input id="clat" inputmode="decimal" placeholder="Latitude ex. -23.8" aria-label="Latitude">
+  <input id="clon" inputmode="decimal" placeholder="Longitude ex. -45.4" aria-label="Longitude">
+  <button id="cgo" type="button">Usar este lugar</button>
+ </div>
+</header>
+<div id="banner" class="banner" hidden></div>
+<div class="hero">
+ <div class="wrap">
+  <div class="days" id="days" role="group" aria-label="Dia"></div>
+  <div class="verdict">
+   <div class="big" id="big"><p>Carregando previsão…</p></div>
+   <div class="side" id="side"></div>
+  </div>
+ </div>
+</div>
+<main class="wrap">
+ <section class="bulletin" id="bulletin"></section>
+ <section>
+  <div class="grid2">
+   <div class="card">
+    <h2>Áreas da Marinha</h2>
+    <p class="note" style="margin:0 0 6px">Toque numa área do mapa para ver a previsão dela.</p>
+    <svg id="map" viewBox="0 0 400 400" role="img" aria-label="Mapa do Brasil com as áreas de previsão da Marinha"></svg>
+   </div>
+   <div class="card">
+    <div class="chips" id="areaChips"></div>
+    <div id="area"></div>
+   </div>
+  </div>
+ </section>
+ <section>
+  <h2 id="hourTitle">Hora a hora</h2>
+  <table class="stack" id="hours"></table>
+ </section>
+ <section>
+  <div class="grid2">
+   <div>
+    <h2>Maré</h2>
+    <div class="tides" id="tides"></div>
+    <p class="note">Estimativa do modelo (altura em relação ao nível médio do mar). Perto de canal, pedra ou baixio, use a tábua oficial da Marinha.</p>
+   </div>
+   <div>
+    <h2>Lua</h2>
+    <div class="moon" id="moon"></div>
+   </div>
+  </div>
+ </section>
+ <section>
+  <h2>Fontes oficiais</h2>
+  <div class="links">
+   <a href="https://www.marinha.mil.br/chm/dados-do-smm-meteoromarinha/previsao-48-horas">Previsão da Marinha (Meteoromarinha)</a>
+   <a href="https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo">Avisos de mau tempo</a>
+   <a href="https://www.marinha.mil.br/chm/tabuas-de-mare">Tábuas de maré</a>
+  </div>
+ </section>
+ <section class="contact">
+  <h2>Contato</h2>
+  <p><b>Flavio Strianese</b></p>
+  <p>Capitão, com experiência no comando de embarcações em Ilhabela, Ubatuba, Guarujá e Paraty. Precisa de capitão para o seu barco? Fala comigo.</p>
+  <a class="whats" href="https://wa.me/5511970578668" target="_blank" rel="noopener">WhatsApp (11) 97057-8668</a>
+ </section>
+</main>
+<footer class="wrap">
+ <p><b>Isto é só orientação.</b> Não substitui os avisos e a previsão oficial da Marinha do Brasil. Antes de sair, confira os avisos de mau tempo, o estado do barco e os equipamentos de segurança. Quem decide é o comandante.</p>
+ <details><summary>Como o aviso é calculado</summary>
+  <p>Olhamos as horas de 6h às 18h. A previsão é a mesma para todo mundo; o que muda com o barco escolhido é o limite de vento, rajada e onda para a hora ser <b>boa</b>, de <b>atenção</b> ou <b>ruim</b> (trovoada é sempre ruim). Limites de hora boa: lancha pequena até 21 pés, vento até 12 nós, rajada até 18 nós e ondas até 1,0 m; até 40 pés, 15 nós, 22 nós e 1,3 m; até 60 pés, 18 nós, 26 nós e 1,7 m; acima de 60 pés, 22 nós, 32 nós e 2,2 m; veleiro, 20 nós, 26 nós e 1,2 m. Os limites de atenção são proporcionalmente maiores. "Bom para sair" exige pelo menos 4 horas seguidas boas.</p>
+  <p>O melhor lado é o que fica de costas para o vento e para as ondas naquelas horas: ali o mar fica mais protegido.</p>
+ </details>
+ <p>Dados de vento, ondas e maré: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Áreas de previsão: boletim da Marinha do Brasil (METAREA V). Fase da lua calculada no próprio site.</p>
+</footer>
+<script>
+{
+const AREAS=[
+ {id:'H',name:'Hotel',lim:'São Luís a Oiapoque',lat:2.0,lon:-48.5,c:'#7b61c9',lx:-47.5,ly:3.2},
+ {id:'G',name:'Golf',lim:'Natal a São Luís',lat:-2.6,lon:-39.5,c:'#2f8ac4',lx:-39.6,ly:-0.6},
+ {id:'F',name:'Foxtrot',lim:'Salvador a Natal',lat:-8.5,lon:-34.6,c:'#16a39a',lx:-35.5,ly:-8.6},
+ {id:'E',name:'Echo',lim:'Caravelas a Salvador',lat:-15.5,lon:-38.8,c:'#5aa832',lx:-35.6,ly:-15.2},
+ {id:'D',name:'Delta',lim:'Arraial do Cabo a Caravelas',lat:-20.4,lon:-39.9,c:'#d6a000',lx:-37.0,ly:-20.6},
+ {id:'C',name:'Charlie',lim:'Laguna a Arraial do Cabo (costeira)',lat:-25.9,lon:-47.6,c:'#e0702a',lx:-44.0,ly:-26.2},
+ {id:'B',name:'Bravo',lim:'Laguna a Arraial do Cabo (oceânica)',lat:-26.5,lon:-43.5,c:'#c4466a',lx:-40.2,ly:-28.4},
+ {id:'A',name:'Alfa',lim:'Chuí a Laguna',lat:-30.6,lon:-49.4,c:'#b8323a',lx:-47.0,ly:-32.2}
+];
+const PLACES=[
+ {n:'Ilhabela (SP)',q:'Ilhabela',lat:-23.82,lon:-45.37,isle:1,quick:1},
+ {n:'Guarujá (SP)',q:'Guarujá',lat:-24.02,lon:-46.25,isle:0,quick:1},
+ {n:'Santos (SP)',q:'Santos',lat:-23.98,lon:-46.34,isle:0,quick:1},
+ {n:'Bertioga (SP)',q:'Bertioga',lat:-23.86,lon:-46.13,isle:0,quick:1},
+ {n:'Ubatuba (SP)',q:'Ubatuba',lat:-23.43,lon:-45.05,isle:0,quick:1},
+ {n:'Paraty (RJ)',q:'Paraty',lat:-23.22,lon:-44.71,isle:0,quick:1},
+ {n:'Ilha Grande (RJ)',q:'Ilha Grande',lat:-23.15,lon:-44.23,isle:1,quick:1},
+ {n:'Ilha Anchieta (SP)',q:'Ilha Anchieta',lat:-23.54,lon:-45.07,isle:1,quick:1},
+ {n:'São Sebastião (SP)',q:'São Sebastião',lat:-23.80,lon:-45.42,isle:0,quick:1},
+ {n:'Caraguatatuba (SP)',q:'Caraguatatuba',lat:-23.62,lon:-45.41,isle:0,quick:1},
+ {n:'Ilha de Santa Catarina, Florianópolis (SC)',q:'Florianópolis',lat:-27.60,lon:-48.50,isle:1},
+ {n:'Ilha do Mel (PR)',q:'Ilha do Mel',lat:-25.55,lon:-48.31,isle:1},
+ {n:'Ilha de Itaparica (BA)',q:'Itaparica',lat:-13.00,lon:-38.70,isle:1}
+];
+const BOATS=[
+ {id:'lancha21',n:'Lancha pequena (até 21 pés)',good:{ws:12,wg:18,wh:1.0},warn:{ws:18,wg:25,wh:1.8}},
+ {id:'barco40',n:'Lancha/barco até 40 pés',good:{ws:15,wg:22,wh:1.3},warn:{ws:22,wg:30,wh:2.0}},
+ {id:'barco60',n:'Barco até 60 pés',good:{ws:18,wg:26,wh:1.7},warn:{ws:26,wg:36,wh:2.6}},
+ {id:'barco60mais',n:'Barco acima de 60 pés',good:{ws:22,wg:32,wh:2.2},warn:{ws:32,wg:44,wh:3.3}},
+ {id:'veleiro',n:'Veleiro',good:{ws:20,wg:26,wh:1.2},warn:{ws:28,wg:36,wh:1.8}}
+];
+function curBoat(){return BOATS.find(b=>b.id===st.boat)||BOATS[0]}
+const COAST=[[4.3,-51.6],[2.0,-50.0],[0.2,-50.2],[-0.6,-48.4],[-0.8,-47.0],[-1.2,-45.6],[-2.5,-44.3],[-2.7,-42.0],[-2.9,-40.8],[-3.7,-38.5],[-4.8,-37.0],[-5.1,-36.0],[-5.8,-35.2],[-7.1,-34.8],[-8.05,-34.88],[-9.7,-35.7],[-11.0,-37.0],[-12.97,-38.5],[-14.8,-39.0],[-16.4,-39.0],[-17.7,-39.2],[-19.6,-39.8],[-20.3,-40.3],[-21.7,-41.0],[-22.97,-42.0],[-22.95,-43.2],[-23.0,-44.3],[-23.8,-45.4],[-24.3,-46.9],[-25.5,-48.3],[-26.9,-48.6],[-27.6,-48.5],[-28.5,-48.8],[-29.3,-49.7],[-30.5,-50.3],[-32.0,-52.1],[-33.7,-53.4]];
+const BORDER=[[-32.5,-53.2],[-30.2,-57.6],[-28.0,-55.8],[-27.2,-53.8],[-25.6,-54.6],[-24.0,-54.3],[-22.5,-55.7],[-22.2,-58.0],[-20.0,-58.1],[-17.5,-57.5],[-16.3,-58.3],[-15.5,-60.2],[-13.5,-61.8],[-11.9,-65.0],[-10.0,-65.3],[-9.7,-67.0],[-11.0,-69.6],[-10.9,-70.6],[-9.4,-73.0],[-7.5,-73.9],[-4.4,-70.0],[-1.5,-69.6],[0.0,-70.0],[1.2,-69.8],[1.7,-67.0],[0.8,-66.3],[2.0,-64.0],[4.2,-64.5],[4.5,-61.0],[5.2,-60.7],[4.0,-59.6],[2.0,-56.5],[2.3,-54.6],[2.2,-52.6],[3.8,-51.7]];
+// trechos de costa de cada área (índices em COAST)
+const SEG={H:[0,6],G:[6,12],F:[12,17],E:[17,20],D:[20,24],C:[24,32],A:[32,36]};
+const DIRS=['N','NE','L','SE','S','SO','O','NO'];
+const SIDES=[{n:'norte',a:0},{n:'leste',a:90},{n:'sul',a:180},{n:'oeste',a:270}];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const card=d=>DIRS[Math.round(((d%360)+360)%360/45)%8];
+const num=(x,k=0)=>x==null||isNaN(x)?'–':x.toFixed(k).replace('.',',');
+const px=(lat,lon)=>[(lon+74)*10,(6-lat)*10];
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+let st={place:0,day:0,area:null,boat:'lancha21',custom:null,failed:false,loc:null,areas:null,areasFailed:false,bulletinLive:'pending'};
+
+function areaFor(lat,lon){
+ if(lat<-28.5)return'A';if(lat<-22.97)return'C';if(lat<-17.7)return'D';if(lat<-12.97)return'E';
+ if(lat<-5.8&&lon>-37.6)return'F';if(lon>-44.3)return'G';return'H';
+}
+function curPlace(){return st.place==='c'&&st.custom?st.custom:PLACES[st.place]||PLACES[0]}
+
+// ---------- dados ----------
+const HV='wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation_probability,weather_code';
+const MV='wave_height,wave_direction,wave_period,sea_level_height_msl';
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+async function loadPlace(p){
+ const q=`latitude=${p.lat}&longitude=${p.lon}&timezone=America%2FSao_Paulo&forecast_days=3`;
+ const [w,m]=await Promise.all([
+  getJSON(`https://api.open-meteo.com/v1/forecast?${q}&hourly=${HV}&daily=sunrise,sunset&wind_speed_unit=kn`),
+  getJSON(`https://marine-api.open-meteo.com/v1/marine?${q}&hourly=${MV}`)]);
+ return {t:w.hourly.time,ws:w.hourly.wind_speed_10m,wd:w.hourly.wind_direction_10m,wg:w.hourly.wind_gusts_10m,pp:w.hourly.precipitation_probability,wc:w.hourly.weather_code,
+  wh:m.hourly.wave_height,wv:m.hourly.wave_direction,wp:m.hourly.wave_period,sl:m.hourly.sea_level_height_msl,sun:w.daily};
+}
+async function loadAreas(){
+ const la=AREAS.map(a=>a.lat).join(','),lo=AREAS.map(a=>a.lon).join(',');
+ const q=`latitude=${la}&longitude=${lo}&timezone=America%2FSao_Paulo&forecast_days=3`;
+ const [w,m]=await Promise.all([
+  getJSON(`https://api.open-meteo.com/v1/forecast?${q}&daily=wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,precipitation_probability_max,weather_code&wind_speed_unit=kn`),
+  getJSON(`https://marine-api.open-meteo.com/v1/marine?${q}&daily=wave_height_max,wave_direction_dominant,wave_period_max`)]);
+ const W=Array.isArray(w)?w:[w],M=Array.isArray(m)?m:[m];
+ const o={};AREAS.forEach((a,i)=>{const d=W[i].daily,e=M[i].daily;o[a.id]=d.time.map((t,k)=>({t,ws:d.wind_speed_10m_max[k],wg:d.wind_gusts_10m_max[k],wd:d.wind_direction_10m_dominant[k],pp:d.precipitation_probability_max[k],wc:d.weather_code[k],wh:e.wave_height_max[k],wv:e.wave_direction_dominant[k],wp:e.wave_period_max[k]}))});
+ return o;
+}
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function addDays(s,n){const [y,m,d]=s.split('-').map(Number);const x=new Date(y,m-1,d+n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
+function dayLabel(s,i){const [y,m,d]=s.split('-').map(Number);const w=new Date(y,m-1,d).toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'numeric'});return(i<2?['Hoje','Amanhã'][i]+' · ':'')+w}
+
+// ---------- regras ----------
+function level(ws,wg,wh,wc){
+ const thunder=wc>=95,b=curBoat(),h=wh??0;
+ if(ws<=b.good.ws&&wg<=b.good.wg&&h<=b.good.wh&&!thunder)return 0;
+ if(ws<=b.warn.ws&&wg<=b.warn.wg&&h<=b.warn.wh&&!thunder)return 1;
+ return 2;
+}
+function vecAvg(dirs,w){let x=0,y=0;dirs.forEach((d,i)=>{const r=d*Math.PI/180,s=w?w[i]:1;x+=Math.sin(r)*s;y+=Math.cos(r)*s});return(Math.atan2(x,y)*180/Math.PI+360)%360}
+function dayInfo(L,date){
+ const idx=[];L.t.forEach((t,i)=>{if(t.startsWith(date)){const h=+t.slice(11,13);if(h>=6&&h<=18)idx.push(i)}});
+ const lv=idx.map(i=>level(L.ws[i],L.wg[i],L.wh[i],L.wc[i]));
+ const run=t=>{let b={len:0,s:0},r=0,st0=0;lv.forEach((v,j)=>{if(v<=t){if(!r)st0=j;r++;if(r>b.len)b={len:r,s:st0}}else r=0});return b};
+ let best=run(0),verdict=0;
+ if(best.len<4){best=run(1);verdict=1}
+ if(best.len<4){best={len:idx.length,s:0};verdict=2}
+ const win=idx.slice(best.s,best.s+best.len),use=win.length?win:idx;
+ const ws=use.map(i=>L.ws[i]),wd=use.map(i=>L.wd[i]),wh=use.map(i=>L.wh[i]??0),wv=use.map(i=>L.wv[i]??0);
+ const wDir=vecAvg(wd,ws),vDir=vecAvg(wv,wh),wMax=Math.max(...ws),hMax=Math.max(...wh),gMax=Math.max(...use.map(i=>L.wg[i]));
+ const wMean=ws.reduce((a,b)=>a+b,0)/ws.length,hMean=wh.reduce((a,b)=>a+b,0)/wh.length;
+ const exp=SIDES.map(s=>({...s,e:wMean*Math.max(0,Math.cos((wDir-s.a)*Math.PI/180))+hMean*12*Math.max(0,Math.cos((vDir-s.a)*Math.PI/180))})).sort((a,b)=>a.e-b.e);
+ const thunder=use.some(i=>L.wc[i]>=95),rain=Math.max(...use.map(i=>L.pp[i]??0));
+ return {idx,lv,verdict,win,wDir,vDir,wMax,gMax,hMax,best:exp[0],worst:exp[exp.length-1],thunder,rain,
+  from:verdict<2?L.t[win[0]].slice(11,16):null,to:verdict<2?L.t[win[win.length-1]].slice(11,16):null};
+}
+
+// ---------- desenho ----------
+const VTXT=[{t:'Bom para sair',c:'var(--ok)',k:'Mar bom'},{t:'Dá para sair, com cuidado',c:'var(--warn)',k:'Atenção'},{t:'Não vale a pena sair',c:'var(--bad)',k:'Mar ruim'}];
+function drawDays(){
+ const L=st.loc;if(!L)return;const ds=L.sun.time;
+ $('days').innerHTML=ds.map((d,i)=>`<button type="button" data-d="${i}" aria-pressed="${i===st.day}">${esc(dayLabel(d,i))}</button>`).join('');
+}
+function drawHero(){
+ const L=st.loc,p=curPlace();if(!L)return;const date=L.sun.time[st.day];const D=dayInfo(L,date);const v=VTXT[D.verdict];
+ const why=[];
+ why.push(`Vento de ${card(D.wDir)} até ${num(D.wMax)} nós (rajadas de ${num(D.gMax)}), ondas de ${card(D.vDir)} até ${num(D.hMax,1)} m.`);
+ if(D.thunder)why.push('Há risco de trovoada: com raio, fique em terra.');
+ else if(D.rain>=60)why.push(`Chance de chuva alta (${num(D.rain)}%).`);
+ let when='';
+ if(D.verdict<2&&D.from)when=`<p><b>Melhor horário:</b> das ${esc(D.from)} às ${esc(D.to)}.</p>`;
+ else if(D.verdict===2)when='<p>Não há 4 horas seguidas com mar aceitável entre 6h e 18h.</p>';
+ const isle=p.isle!==0;
+ $('big').innerHTML=`<span class="tag" style="background:${v.c}">${v.k}</span><h2>${v.t}</h2><p>${esc(why.join(' '))}</p>${when}<p class="note" style="color:#4f6672">Previsão para ${esc(p.n)}. Só orientação: confira sempre os avisos da Marinha.</p>`;
+ $('side').innerHTML=`<h3>${isle?'Melhor lado da ilha':'Costa mais protegida'}</h3><p style="margin:0 0 4px">Lado <b>${D.best.n}</b>, que fica de costas para o vento e para as ondas. Evite o lado <b>${D.worst.n}</b>.</p>${isleSvg(D)}<p class="note">Seta amarela: de onde vem o vento. Seta azul: de onde vêm as ondas.</p>`;
+}
+function isleSvg(D){
+ const c=110,r=48,arr=(deg,col,len)=>{const a=(deg-90)*Math.PI/180,x1=c+Math.cos(a)*(r+50),y1=c+Math.sin(a)*(r+50),x2=c+Math.cos(a)*(r+12),y2=c+Math.sin(a)*(r+12);const h=deg*Math.PI/180;
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="5"/><polygon points="${x2},${y2} ${x2+Math.cos(a)*14+Math.cos(h)*7},${y2+Math.sin(a)*14+Math.sin(h)*7} ${x2+Math.cos(a)*14-Math.cos(h)*7},${y2+Math.sin(a)*14-Math.sin(h)*7}" fill="${col}"/>`};
+ const sideArc=(s,col)=>{const a0=(s.a-45-90)*Math.PI/180,a1=(s.a+45-90)*Math.PI/180,R=r+4;return `<path d="M${c+Math.cos(a0)*R} ${c+Math.sin(a0)*R} A${R} ${R} 0 0 1 ${c+Math.cos(a1)*R} ${c+Math.sin(a1)*R}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round"/>`};
+ return `<svg class="isle" viewBox="0 0 220 220" aria-label="Ilha com o lado abrigado marcado"><circle cx="${c}" cy="${c}" r="${r+70}" fill="rgba(255,255,255,.06)"/>
+ <path d="M${c-40} ${c-10} C${c-38} ${c-45} ${c+5} ${c-50} ${c+30} ${c-30} S${c+48} ${c+20} ${c+20} ${c+38} S${c-45} ${c+30} ${c-40} ${c-10}Z" fill="#e9e2cf" stroke="#c9bd9a"/>
+ ${sideArc(D.best,'#3ccf7c')}${sideArc(D.worst,'#ff6b62')}
+ ${arr(D.wDir,'#ffc400')}${arr(D.vDir,'#7fd3ff')}
+ <text x="${c}" y="14" fill="#fff" font-size="13" text-anchor="middle" font-family="Barlow">N</text><text x="${c}" y="214" fill="#fff" font-size="13" text-anchor="middle" font-family="Barlow">S</text><text x="8" y="${c+4}" fill="#fff" font-size="13" font-family="Barlow">O</text><text x="204" y="${c+4}" fill="#fff" font-size="13" font-family="Barlow">L</text></svg>`;
+}
+function drawMap(){
+ const poly=COAST.concat(BORDER).map(([a,b])=>px(a,b).join(',')).join(' ');
+ const segs=Object.entries(SEG).map(([id,[s,e]])=>{const a=AREAS.find(x=>x.id===id);return `<polyline class="seg" data-a="${id}" stroke="${a.c}" points="${COAST.slice(s,e+1).map(([x,y])=>px(x,y).join(',')).join(' ')}"/>`}).join('');
+ const bravo=`<polyline class="seg" data-a="B" stroke="#c4466a" stroke-dasharray="6 6" points="${[[-23.6,-41.5],[-25.0,-44.0],[-26.6,-46.2],[-28.4,-47.0]].map(([a,b])=>px(a,b).join(',')).join(' ')}"/>`;
+ const lbls=AREAS.map(a=>{const [x,y]=px(a.ly,a.lx);return `<g class="lbl${st.area===a.id?' sel':''}" data-a="${a.id}" tabindex="0" role="button" aria-label="Área ${a.name}"><circle cx="${x}" cy="${y}" r="13" fill="${a.c}"/><text x="${x}" y="${y}">${a.id}</text></g>`}).join('');
+ const p=curPlace(),[mx,my]=px(p.lat,p.lon);
+ $('map').innerHTML=`<rect width="400" height="400" fill="var(--sea2)" rx="10"/><polygon class="land" points="${poly}"/>${segs}${bravo}${lbls}<path class="me" transform="translate(${mx},${my})" d="M0,-8 L2.4,-2.4 8,-2.4 3.6,1.2 5,7 0,3.6 -5,7 -3.6,1.2 -8,-2.4 -2.4,-2.4Z"/>`;
+}
+function drawArea(){
+ const a=AREAS.find(x=>x.id===st.area),rows=st.areas&&st.areas[a.id];
+ $('areaChips').innerHTML=AREAS.map(x=>`<button type="button" data-a="${x.id}" aria-pressed="${x.id===a.id}">${x.name}</button>`).join('');
+ if(!rows){$('area').innerHTML=st.areasFailed?'<p>Não consegui buscar a previsão das áreas agora. Recarregue a página.</p>':'<p>Carregando…</p>';return}
+ $('area').innerHTML=`<h2>Área ${a.name}</h2><p class="note" style="margin-top:-4px">${esc(a.lim)}. Valores máximos do dia em alto-mar.</p>
+ <table class="stack"><thead><tr><th>Dia</th><th>Vento</th><th>Rajada</th><th>Ondas</th><th>Chuva</th><th>Mar</th></tr></thead><tbody>${rows.map((r,i)=>{const l=level(r.ws,r.wg,r.wh,r.wc);return `<tr><td>${esc(dayLabel(r.t,i))}</td><td>${card(r.wd)} ${num(r.ws)} nós</td><td>${num(r.wg)} nós</td><td>${card(r.wv)} ${num(r.wh,1)} m · ${num(r.wp)} s</td><td>${num(r.pp)}%</td><td><span class="lv l${l}"></span><span class="t${l}">${['Bom','Atenção','Ruim'][l]}</span></td></tr>`}).join('')}</tbody></table>
+ <p style="margin-top:12px"><a href="https://www.marinha.mil.br/chm/dados-do-smm-meteoromarinha/previsao-48-horas">Ler o boletim oficial da Marinha para a área ${a.name}</a></p>`;
+}
+function drawHours(){
+ const L=st.loc;if(!L)return;const date=L.sun.time[st.day];
+ const idx=[];L.t.forEach((t,i)=>{if(t.startsWith(date)){const h=+t.slice(11,13);if(h>=5&&h<=20&&h%2===1)idx.push(i)}});
+ $('hourTitle').textContent='Hora a hora · '+dayLabel(date,st.day);
+ $('hours').innerHTML=`<thead><tr><th>Hora</th><th>Vento</th><th>Rajada</th><th>Ondas</th><th>Chuva</th><th>Mar</th></tr></thead><tbody>${idx.map(i=>{const l=level(L.ws[i],L.wg[i],L.wh[i],L.wc[i]);return `<tr><td>${L.t[i].slice(11,16)}</td><td>${card(L.wd[i])} ${num(L.ws[i])} nós</td><td>${num(L.wg[i])} nós</td><td>${L.wh[i]==null?'–':card(L.wv[i])+' '+num(L.wh[i],1)+' m · '+num(L.wp[i])+' s'}</td><td>${num(L.pp[i])}%${L.wc[i]>=95?' · trovoada':''}</td><td><span class="lv l${l}"></span><span class="t${l}">${['Bom','Atenção','Ruim'][l]}</span></td></tr>`}).join('')}</tbody>`;
+}
+function drawTides(){
+ const L=st.loc;if(!L)return;const s=L.sl;
+ if(!s||s.every(v=>v==null)){$('tides').innerHTML='<p>Sem estimativa de maré para este ponto. Use a tábua oficial.</p>';return}
+ const ev=[];for(let i=1;i<s.length-1;i++){if(s[i]==null||s[i-1]==null||s[i+1]==null)continue;
+  const hi=s[i]>=s[i-1]&&s[i]>s[i+1],lo=s[i]<=s[i-1]&&s[i]<s[i+1];if(!hi&&!lo)continue;
+  const den=s[i-1]-2*s[i]+s[i+1],off=den?0.5*(s[i-1]-s[i+1])/den:0,val=s[i]-0.25*(s[i-1]-s[i+1])*off;
+  const [d,t]=L.t[i].split('T');let mins=+t.slice(0,2)*60+Math.round(off*60);mins=Math.max(0,Math.min(1439,mins));
+  ev.push({d,h:String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0'),v:val,hi})}
+ $('tides').innerHTML=L.sun.time.map((d,i)=>`<div class="card"><h3>${esc(dayLabel(d,i))}</h3><ul>${ev.filter(e=>e.d===d).map(e=>`<li>${e.hi?'Alta':'Baixa'} ${e.h} · ${e.v>=0?'+':''}${num(e.v,1)} m</li>`).join('')||'<li>–</li>'}</ul><p class="note">Sol ${L.sun.sunrise[i].slice(11)} às ${L.sun.sunset[i].slice(11)}</p></div>`).join('');
+}
+function moonAge(dt){const syn=29.530588853,ref=Date.UTC(2000,0,6,18,14);return(((dt-ref)/864e5)%syn+syn)%syn}
+function drawMoon(){
+ const L=st.loc;const date=L?L.sun.time[st.day]:today();const [y,m,d]=date.split('-').map(Number);const dt=Date.UTC(y,m-1,d,15);
+ const age=moonAge(dt),syn=29.530588853,f=age/syn,illum=(1-Math.cos(2*Math.PI*f))/2;
+ const names=['Lua nova','Lua crescente','Quarto crescente','Crescente gibosa','Lua cheia','Minguante gibosa','Quarto minguante','Lua minguante'];
+ const name=names[Math.round(f*8)%8];
+ const distNF=Math.min(age,syn-age,Math.abs(age-syn/2)),distQ=Math.min(Math.abs(age-syn/4),Math.abs(age-3*syn/4));
+ const tide=distNF<=3?'Maré de sizígia (água viva): marés maiores e correnteza mais forte, principalmente em canais e barras.':distQ<=3?'Maré de quadratura (água morta): marés menores e correnteza mais fraca.':'Marés médias.';
+ const next=(target)=>{let dd=(target-age+syn)%syn;if(dd<0.5)dd+=syn;const x=new Date(dt+dd*864e5);return x.toLocaleDateString('pt-BR',{day:'numeric',month:'short',timeZone:'America/Sao_Paulo'})};
+ // desenho da lua
+ const R=44,c=48,k=Math.cos(2*Math.PI*f),waxing=f<0.5,rx=Math.abs(k)*R;
+ const lit=waxing?`M${c} ${c-R} A${R} ${R} 0 0 1 ${c} ${c+R} A${rx} ${R} 0 0 ${k>0?0:1} ${c} ${c-R}Z`:`M${c} ${c-R} A${R} ${R} 0 0 0 ${c} ${c+R} A${rx} ${R} 0 0 ${k>0?1:0} ${c} ${c-R}Z`;
+ $('moon').innerHTML=`<svg viewBox="0 0 96 96" aria-label="${name}"><circle cx="${c}" cy="${c}" r="${R}" fill="#2b3a44"/><path d="${lit}" fill="#f3efd8" transform="translate(96,0) scale(-1,1)"/></svg><div><h3 style="font-size:26px">${name}</h3><p style="margin:4px 0">${Math.round(illum*100)}% iluminada, como se vê do Brasil · ${esc(dayLabel(date,st.day))}</p><p style="margin:4px 0">${tide}</p><p class="note">Próxima cheia: ${next(syn/2)} · Próxima nova: ${next(0)}</p></div>`;
+}
+function drawQuick(){
+ $('quick').innerHTML=PLACES.map((p,i)=>p.quick?`<button type="button" data-p="${i}" aria-pressed="${st.place===i}">${esc(p.q)}</button>`:'').join('');
+}
+function drawBoatInfo(){
+ const b=curBoat();
+ $('boatInfo').innerHTML=`<p><b>O que muda com o barco?</b></p><p>A previsão é a mesma. O que muda é o limite de vento, rajada e onda para o mar ser bom, de atenção ou ruim para o seu barco.</p><p>Para <b>${esc(b.n)}</b>, hora boa é vento até ${b.good.ws} nós, rajada até ${b.good.wg} nós e ondas até ${num(b.good.wh,1)} m. Acima de ${b.warn.ws} nós, rajada de ${b.warn.wg} nós ou ondas de ${num(b.warn.wh,1)} m, é mar ruim.</p>`;
+}
+const NAVY_LINKS=`<div class="links" style="margin-top:12px"><a href="https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo" target="_blank" rel="noopener">Avisos de mau tempo na Marinha</a><a href="https://www.marinha.mil.br/chm/dados-do-smm-meteoromarinha/previsao-48-horas" target="_blank" rel="noopener">Boletim Meteoromarinha</a></div>`;
+function drawBulletin(){
+ const p=curPlace(),a=AREAS.find(x=>x.id===areaFor(p.lat,p.lon));
+ let body='';
+ if(st.bulletinLive==='ok'){
+  body=`<span class="tag unknown">Confira o aviso na fonte oficial</span><p>Consegui ler a página de avisos da Marinha, mas não interpreto o texto por você: abra o link oficial abaixo e veja se há aviso vigente para a área ${a.name} antes de sair.</p>`;
+ }else if(today()==='2026-12-19'){
+  // cópia conferida na fonte oficial em 19/12/2026 às 13:55 (Brasília); só vale neste dia
+  if(a.id==='C'){
+   body=`<span class="tag ok">Sem aviso de mau tempo para a área Charlie na conferência</span>
+   <p>Nenhum aviso listado para a área Charlie nesta conferência. Há avisos em outras áreas: Alfa, Bravo e Sul Oceânica.</p>
+   <p><b>Texto oficial para a área Charlie</b> — válido de 19/12 21:00 até 20/12 21:00 (horário de Brasília):</p>
+   <blockquote>PANCADAS DE CHUVA. VENTO NE/NW 2/3. ONDAS DE S/SE 0.5/1.5. VISIBILIDADE MODERADA DURANTE AS PANCADAS.</blockquote>
+   <p class="note">Cópia conferida na fonte oficial em 19/12/2026 às 13:55 (horário de Brasília). A Marinha bloqueia a leitura automática por outros sites, então pode ter atualização depois dessa hora — confira no link oficial antes de sair.</p>`;
+  }else if(a.id==='A'||a.id==='B'){
+   body=`<span class="tag bad">Há aviso de mau tempo para a área ${a.name} na conferência</span>
+   <p>Na conferência de 19/12/2026 às 13:55 (horário de Brasília), havia avisos vigentes para Alfa, Bravo e Sul Oceânica. Leia o texto do aviso no link oficial antes de sair.</p>`;
+  }else{
+   body=`<span class="tag unknown">Confira o aviso na fonte oficial</span>
+   <p>Na conferência de 19/12/2026 às 13:55 (horário de Brasília), os avisos listados eram para Alfa, Bravo e Sul Oceânica; a área ${a.name} não aparecia nessa lista. A Marinha bloqueia a leitura automática por outros sites, então confirme no link oficial antes de sair.</p>`;
+  }
+ }else{
+  body=`<span class="tag unknown">Não consegui confirmar o aviso aqui</span>
+  <p>A Marinha bloqueia a leitura automática do boletim por outros sites, então este site não afirma se há ou não aviso de mau tempo vigente. Confira nos links oficiais abaixo antes de sair.</p>`;
+ }
+ $('bulletin').innerHTML=`<h2>Boletim da Marinha — hoje</h2><p><b>${esc(p.n)}</b> fica na <b>área ${a.name}</b> (${esc(a.lim)}).</p>${body}${NAVY_LINKS}`;
+}
+async function tryBulletinLive(){
+ try{
+  const r=await fetch('https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo',{mode:'cors'});
+  st.bulletinLive=r.ok?'ok':'blocked';
+ }catch(e){st.bulletinLive='blocked'}
+ drawBulletin();
+}
+function drawAll(){drawQuick();drawDays();drawHero();drawBulletin();drawBoatInfo();drawMap();drawArea();drawHours();drawTides();drawMoon()}
+
+// ---------- controle ----------
+function fillPlaces(){
+ $('place').innerHTML=PLACES.map((p,i)=>`<option value="${i}">${esc(p.n)}</option>`).join('')+(st.custom?`<option value="c">${esc(st.custom.n)}</option>`:'')+'<option value="new">Outro lugar…</option>';
+ $('place').value=String(st.place);
+}
+async function refreshPlace(){
+ const p=curPlace();st.area=st.area||areaFor(p.lat,p.lon);
+ try{st.loc=await loadPlace(p);st.failed=false}catch(e){st.loc=null;st.failed=true}
+ showBanner();drawAll();
+}
+function showBanner(){
+ const b=$('banner');
+ if(st.failed){b.hidden=false;b.textContent='Não consegui buscar a previsão ao vivo agora. Recarregue a página — sem dado real, não use número nenhum daqui para decidir sair.';$('big').innerHTML='<p>Sem previsão ao vivo no momento. Recarregue a página.</p>';$('side').innerHTML='';$('days').innerHTML='';$('hours').innerHTML='';$('tides').innerHTML=''}
+ else b.hidden=true;
+}
+$('place').addEventListener('change',e=>{
+ const v=e.target.value;if(v==='new'){$('customBox').classList.add('on');$('cname').focus();return}
+ $('customBox').classList.remove('on');st.place=v==='c'?'c':+v;store.set('mar.place',String(st.place));const p=curPlace();st.area=areaFor(p.lat,p.lon);st.day=0;refreshPlace();
+});
+$('cgo').addEventListener('click',()=>{
+ const lat=parseFloat($('clat').value.replace(',','.')),lon=parseFloat($('clon').value.replace(',','.'));
+ if(isNaN(lat)||isNaN(lon)||lat<-35||lat>6||lon<-75||lon>-28){$('clat').setCustomValidity('Use coordenadas do litoral do Brasil');$('clat').reportValidity();return}
+ $('clat').setCustomValidity('');
+ st.custom={n:$('cname').value.trim()||'Meu lugar',lat,lon,isle:1};store.set('mar.custom',JSON.stringify(st.custom));
+ st.place='c';store.set('mar.place','c');$('customBox').classList.remove('on');fillPlaces();st.area=areaFor(lat,lon);st.day=0;refreshPlace();
+});
+$('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.place=+b.dataset.p;store.set('mar.place',String(st.place));$('place').value=String(st.place);$('customBox').classList.remove('on');const p=curPlace();st.area=areaFor(p.lat,p.lon);st.day=0;drawQuick();refreshPlace()});
+$('boat').addEventListener('change',e=>{st.boat=e.target.value;store.set('mar.boat2',e.target.value);drawAll()});
+let boatInfoPinned=false;
+const boatInfoBtn=$('boatInfoBtn'),boatInfo=$('boatInfo');
+function setBoatInfo(open){boatInfo.hidden=!open;boatInfoBtn.setAttribute('aria-expanded',String(open));if(open)drawBoatInfo()}
+boatInfoBtn.addEventListener('mouseenter',()=>setBoatInfo(true));
+boatInfoBtn.addEventListener('mouseleave',()=>{if(!boatInfoPinned)setBoatInfo(false)});
+boatInfo.addEventListener('mouseenter',()=>setBoatInfo(true));
+boatInfo.addEventListener('mouseleave',()=>{if(!boatInfoPinned)setBoatInfo(false)});
+boatInfoBtn.addEventListener('click',e=>{e.stopPropagation();boatInfoPinned=!boatInfoPinned;setBoatInfo(boatInfoPinned)});
+document.addEventListener('click',e=>{if(!boatInfo.hidden&&!boatInfo.contains(e.target)&&e.target!==boatInfoBtn){boatInfoPinned=false;setBoatInfo(false)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!boatInfo.hidden){boatInfoPinned=false;setBoatInfo(false)}});
+$('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.day=+b.dataset.d;drawAll()});
+$('areaChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.area=b.dataset.a;drawMap();drawArea()});
+const mapPick=e=>{const g=e.target.closest('[data-a]');if(!g)return;st.area=g.dataset.a;drawMap();drawArea()};
+$('map').addEventListener('click',mapPick);
+$('map').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();mapPick(e)}});
+
+// início
+try{const c=store.get('mar.custom');if(c)st.custom=JSON.parse(c)}catch(e){}
+const sp=store.get('mar.place');if(sp==='c'&&st.custom)st.place='c';else if(sp!=null&&PLACES[+sp])st.place=+sp;
+const sb=store.get('mar.boat2');if(sb&&BOATS.some(b=>b.id===sb))st.boat=sb;
+$('boat').innerHTML=BOATS.map(b=>`<option value="${b.id}">${esc(b.n)}</option>`).join('');
+$('boat').value=st.boat;
+fillPlaces();drawQuick();drawMap();drawBulletin();drawBoatInfo();
+refreshPlace();
+tryBulletinLive();
+loadAreas().then(o=>{st.areas=o;drawArea()}).catch(()=>{st.areas=null;st.areasFailed=true;drawArea()});
+}
+</script>
+</body>
+</html>
