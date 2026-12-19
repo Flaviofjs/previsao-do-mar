@@ -467,9 +467,14 @@ function drawArea(){
 }
 function drawHours(){
  const L=st.loc;if(!L)return;const date=L.sun.time[st.day];
- const idx=[];L.t.forEach((t,i)=>{if(t.startsWith(date)){const h=+t.slice(11,13);if(h>=5&&h<=20&&h%2===1)idx.push(i)}});
+ const nowParts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+ const nowMap={};nowParts.forEach(p=>nowMap[p.type]=p.value);
+ const isToday=date===nowMap.year+'-'+nowMap.month+'-'+nowMap.day;
+ const curHour=+nowMap.hour;
+ const idx=[];L.t.forEach((t,i)=>{if(t.startsWith(date)){const h=+t.slice(11,13);if(h>=5&&h<=20&&h%2===1&&(!isToday||h>=curHour))idx.push(i)}});
  $('hourTitle').textContent='Hora a hora · '+dayLabel(date,st.day);
- $('hours').innerHTML=`<thead><tr><th>Hora</th><th>Vento</th><th>Rajada</th><th>Ondas</th><th>Chuva</th><th>Mar</th></tr></thead><tbody>${idx.map(i=>{const l=level(L.ws[i],L.wg[i],L.wh[i],L.wc[i]);return `<tr><td>${L.t[i].slice(11,16)}</td><td>${card(L.wd[i])} ${num(L.ws[i])} nós</td><td>${num(L.wg[i])} nós</td><td>${L.wh[i]==null?'–':card(L.wv[i])+' '+num(L.wh[i],1)+' m · '+num(L.wp[i])+' s'}</td><td>${num(L.pp[i])}%${L.wc[i]>=95?' · trovoada':''}</td><td><span class="lv l${l}"></span><span class="t${l}">${['Bom','Atenção','Ruim'][l]}</span></td></tr>`}).join('')}</tbody>`;
+ const body=idx.length?idx.map(i=>{const l=level(L.ws[i],L.wg[i],L.wh[i],L.wc[i]);return `<tr><td>${L.t[i].slice(11,16)}</td><td>${card(L.wd[i])} ${num(L.ws[i])} nós</td><td>${num(L.wg[i])} nós</td><td>${L.wh[i]==null?'–':card(L.wv[i])+' '+num(L.wh[i],1)+' m · '+num(L.wp[i])+' s'}</td><td>${num(L.pp[i])}%${L.wc[i]>=95?' · trovoada':''}</td><td><span class="lv l${l}"></span><span class="t${l}">${['Bom','Atenção','Ruim'][l]}</span></td></tr>`}).join(''):'<tr><td colspan="6">Os horários de hoje acabaram. Veja a previsão de amanhã.</td></tr>';
+ $('hours').innerHTML=`<thead><tr><th>Hora</th><th>Vento</th><th>Rajada</th><th>Ondas</th><th>Chuva</th><th>Mar</th></tr></thead><tbody>${body}</tbody>`;
 }
 function drawTides(){
  const L=st.loc;if(!L)return;const s=L.sl;
