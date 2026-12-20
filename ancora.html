@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alarme de âncora — Previsão do mar</title>
+<meta name="description" content="Alarme de âncora com GPS do celular: marque a âncora, escolha o raio e receba aviso se o barco sair dele.">
+<meta name="theme-color" content="#0e5a7a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<script src="leaflet/leaflet.js"></script>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f7f8,#0b1a22);--card:light-dark(#ffffff,#112631);--ink:light-dark(#0d2430,#e6f0f3);--mute:light-dark(#4f6672,#9fb6c0);
+--sea:#0e5a7a;--line:light-dark(#d3dfe4,#23414f);--flag:#ffc400;--ok:light-dark(#127a3e,#3ccf7c);--warn:light-dark(#a35b00,#ffb547);--bad:light-dark(#b3261e,#ff6b62)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:var(--sea);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:24px;margin:0}
+.pill{font-weight:700;font-size:14px;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.18)}
+.pill.on{background:#127a3e}.pill.alarm{background:#b3261e;animation:blink 1s infinite}.pill.warn{background:#a35b00}
+@keyframes blink{50%{opacity:.4}}
+main{padding:14px 16px 40px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.big b{font-size:48px;line-height:1}
+.mute{color:var(--mute);font-size:14px}
+.acc{font-weight:600}.good{color:var(--ok)}.mid{color:var(--warn)}.badc{color:var(--bad)}
+#map{width:100%;height:62vh;min-height:320px;border-radius:12px;background:light-dark(#d8ebf2,#15384a);margin-top:10px;z-index:0}
+.mapbar{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.mapbar button{width:auto;flex:1 1 30%;min-height:42px;margin:0;font-size:14px}
+.mapbar button[aria-pressed=true]{background:var(--sea);color:#fff;border-color:var(--sea)}
+.anc{font-size:30px;line-height:30px;text-align:center;text-shadow:0 0 4px #fff,0 0 8px #fff}
+.windbox{position:absolute;right:8px;top:8px;z-index:500;background:rgba(11,26,34,.82);color:#fff;border-radius:10px;padding:6px 10px;text-align:center;font-size:13px;line-height:1.2}
+.windbox .ar{font-size:30px;display:block;color:#ffc400}
+.hours{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-top:8px}
+.h{flex:0 0 64px;text-align:center;border:1px solid var(--line);border-radius:10px;padding:6px 2px;font-size:13px}
+.h.now{border-color:var(--sea);border-width:2px}
+.h .ar{display:block;font-size:24px;color:var(--warn);line-height:1.1}
+.h b{display:block;font-size:16px}
+.h.turn{background:light-dark(#fff1d6,#3a2a0a)}
+button{font:inherit;font-weight:600;min-height:50px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;width:100%;margin-top:8px}
+button.primary{background:var(--sea);color:#fff;border:0}
+button.go{background:#127a3e;color:#fff;border:0}
+button.stop{background:#b3261e;color:#fff;border:0}
+button.alarm{background:#b3261e;color:#fff;border:0;font-size:26px;min-height:90px;animation:blink 1s infinite}
+.row{display:flex;gap:8px;align-items:center}
+.row button{width:auto;min-width:54px;margin:0}
+.row input[type=number]{font:inherit;font-size:22px;font-weight:700;width:100%;min-height:50px;text-align:center;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input[type=range]{width:100%;margin-top:12px}
+.msg{padding:10px 12px;border-radius:10px;margin-bottom:12px;font-weight:600}
+.msg.warn{background:light-dark(#fff1d6,#3a2a0a);color:var(--warn)}
+.msg.bad{background:light-dark(#fde3e1,#3a1210);color:var(--bad)}
+.hidden{display:none!important}
+ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
+h2{font-size:18px;margin:0 0 6px}
+</style>
+</head>
+<body>
+<header><a href="index.html" style="color:#fff;text-decoration:none;font-weight:600;white-space:nowrap">← Previsão</a><h1>⚓ Alarme de âncora</h1><span id="pill" class="pill">Desligado</span></header>
+<main>
+ <button id="bStopAlarm" class="alarm hidden">PARAR ALARME</button>
+ <div id="msgs"></div>
+ <div class="msg warn">Usa o <b>GPS do celular</b>: permita a localização precisa. Deixe esta tela aberta com a vigia ligada — se fechar o app ou bloquear a tela, o navegador pode pausar o GPS e o alarme pode não tocar.</div>
+
+ <div class="card">
+  <div class="big"><b id="dist">–</b><span id="distOf" class="mute">sem âncora marcada</span></div>
+  <div class="mute" style="margin-top:6px">GPS: <span id="acc" class="acc">esperando…</span> · maior distância: <span id="max">–</span></div>
+  <div id="map" aria-label="Mapa da âncora, raio e posição do barco"></div>
+  <div class="mapbar">
+   <button id="lSat" aria-pressed="true">Satélite</button>
+   <button id="lMap" aria-pressed="false">Mapa</button>
+   <button id="lSea" aria-pressed="false">Marcas náuticas</button>
+   <button id="lCenter">Centralizar</button>
+  </div>
+  <div class="mute">Mapa precisa de internet. O alarme funciona sem internet.</div>
+ </div>
+
+ <div class="card">
+  <h2>Vento previsto aqui</h2>
+  <div id="windSum" class="mute">Buscando previsão…</div>
+  <div id="hours" class="hours" aria-label="Vento hora a hora"></div>
+  <div id="windAge" class="mute"></div>
+ </div>
+
+ <div class="card">
+  <h2>Raio de alarme</h2>
+  <div class="row">
+   <button id="minus" aria-label="Diminuir raio">−</button>
+   <input id="radius" type="number" min="5" max="1000" step="1" inputmode="numeric" aria-label="Raio em metros">
+   <button id="plus" aria-label="Aumentar raio">+</button>
+  </div>
+  <input id="slider" type="range" min="10" max="300" step="5" aria-label="Raio em metros">
+  <div class="mute">Sugestão: corrente solta + tamanho do barco + uma folga de 10 a 20 m.</div>
+ </div>
+
+ <button id="bMark" class="primary">⚓ Marcar âncora aqui</button>
+ <button id="bArm" class="go">Ligar vigia</button>
+ <button id="bDisarm" class="stop hidden">Desligar vigia</button>
+ <button id="bPerm" class="hidden">Permitir localização</button>
+ <button id="bTest">Testar som do alarme (3 s)</button>
+
+ <div class="card" style="margin-top:14px">
+  <h2>Como funciona</h2>
+  <ul>
+   <li>Marque a posição na hora em que soltar a âncora. Depois escolha o raio e ligue a vigia.</li>
+   <li>Precisa do <b>GPS do celular</b> com localização precisa permitida para este site.</li>
+   <li>Deixe esta tela aberta e o celular acordado. Com a vigia ligada, a tela tenta ficar acesa sozinha; se você fechar o app, trocar de tela por muito tempo ou bloquear o celular, o navegador pode pausar o GPS e o alarme pode não tocar. Não é igual a um app instalado da loja.</li>
+   <li>Para evitar alarme falso, ele só toca depois de 3 leituras seguidas fora do raio, e ignora leituras com GPS ruim (precisão pior que ±25 m).</li>
+   <li>Se o GPS ficar ruim por 2 minutos, ou sumir por 1 minuto, chega um aviso com vibração (com a tela aberta).</li>
+   <li>Depois de parar o alarme, ele volta a tocar em 1 minuto se o barco continuar fora do raio.</li>
+   <li>O mapa e o vento precisam de internet. O alarme em si usa só o GPS: depois que a tela abriu, ele funciona sem internet.</li>
+  </ul>
+ </div>
+</main>
+<script>
+/* Versão web: mesma interface da ponte nativa do APK (window.Ancora),
+   implementada com GPS do navegador, som, vibração e Wake Lock. */
+const WebAncora = (() => {
+  const KEY = 'ancoraWeb';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e) {}
+  const st = {
+    armed: !!saved.armed, alarm: false,
+    radius: saved.radius || 40,
+    alat: saved.alat, alon: saved.alon,
+    perm: false, max: saved.max || 0, track: []
+  };
+  let pos = null, watchId = null, outCount = 0, snoozeUntil = 0;
+  let weakSince = 0, alertedWeak = false, alertedNoSignal = false;
+  let audioCtx = null, beepTimer = null, vibTimer = null, wakeLock = null;
+
+  function persist(){
+    try { localStorage.setItem(KEY, JSON.stringify(
+      {armed: st.armed, radius: st.radius, alat: st.alat, alon: st.alon, max: st.max})); } catch(e) {}
+  }
+  function haversine(a, b, c, d){
+    const R = 6371000, rad = x => x * Math.PI / 180;
+    const dLat = rad(c - a), dLon = rad(d - b);
+    const h = Math.sin(dLat/2)**2 + Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(dLon/2)**2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function dist(){
+    return (st.alat !== undefined && pos) ? haversine(st.alat, st.alon, pos.lat, pos.lon) : undefined;
+  }
+  function unlockAudio(){
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch(e) {}
+  }
+  function beep(){
+    if (!audioCtx) return;
+    const t0 = audioCtx.currentTime;
+    [0, 0.35, 0.7].forEach(off => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'square'; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, t0 + off);
+      g.gain.exponentialRampToValueAtTime(0.5, t0 + off + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + off + 0.28);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t0 + off); o.stop(t0 + off + 0.3);
+    });
+  }
+  function startSound(){
+    unlockAudio(); beep();
+    if (!beepTimer) beepTimer = setInterval(beep, 1400);
+    if (navigator.vibrate) {
+      navigator.vibrate([400, 200, 400, 200, 400]);
+      if (!vibTimer) vibTimer = setInterval(() => navigator.vibrate([400, 200, 400, 200, 400]), 1400);
+    }
+  }
+  function stopSound(){
+    if (beepTimer) { clearInterval(beepTimer); beepTimer = null; }
+    if (vibTimer) { clearInterval(vibTimer); vibTimer = null; }
+    if (navigator.vibrate) navigator.vibrate(0);
+  }
+  function notify(title, body){
+    try {
+      if ('Notification' in window && Notification.permission === 'granted')
+        new Notification(title, {body, icon: 'icons/icon-192.png', tag: 'ancora'});
+    } catch(e) {}
+  }
+  async function keepAwake(){
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e) {}
+  }
+  function releaseAwake(){
+    try { if (wakeLock) wakeLock.release(); } catch(e) {}
+    wakeLock = null;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && st.armed) keepAwake();
+  });
+
+  function triggerAlarm(){
+    if (st.alarm) return;
+    st.alarm = true;
+    startSound();
+    notify('⚓ Alarme de âncora', 'O barco saiu do raio de ' + st.radius + ' m da âncora.');
+  }
+  function onPos(p){
+    st.perm = true;
+    pos = {lat: p.coords.latitude, lon: p.coords.longitude,
+           acc: (p.coords.accuracy == null ? -1 : p.coords.accuracy), ts: Date.now()};
+    const d = dist();
+    if (st.alat !== undefined) {
+      const last = st.track[st.track.length - 1];
+      if (!last || haversine(last[0], last[1], pos.lat, pos.lon) > 3) {
+        st.track.push([pos.lat, pos.lon]);
+        if (st.track.length > 500) st.track.shift();
+      }
+      if (d !== undefined && d > st.max) { st.max = d; persist(); }
+    }
+    if (st.armed && !st.alarm && d !== undefined) {
+      if (pos.acc >= 0 && pos.acc > 25) {
+        /* GPS ruim: ignora para o alarme, só avisa se durar */
+        if (!weakSince) weakSince = Date.now();
+      } else {
+        weakSince = 0; alertedWeak = false;
+        if (d > st.radius) {
+          outCount++;
+          if (outCount >= 3 && Date.now() > snoozeUntil) triggerAlarm();
+        } else outCount = 0;
+      }
+    }
+  }
+  function onErr(err){
+    if (err && err.code === 1) st.perm = false; /* permissão negada */
+  }
+  function ensureWatch(){
+    if (watchId !== null || !('geolocation' in navigator)) return;
+    watchId = navigator.geolocation.watchPosition(onPos, onErr,
+      {enableHighAccuracy: true, maximumAge: 1000, timeout: 20000});
+  }
+  /* avisos de GPS fraco / sem sinal, com a tela aberta */
+  setInterval(() => {
+    if (!st.armed) return;
+    const age = pos ? (Date.now() - pos.ts) / 1000 : 1e9;
+    if (age > 60) {
+      if (!alertedNoSignal) {
+        alertedNoSignal = true;
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        notify('⚓ Sem GPS', 'A vigia da âncora está sem sinal de GPS.');
+      }
+    } else alertedNoSignal = false;
+    if (weakSince && Date.now() - weakSince > 120000 && !alertedWeak) {
+      alertedWeak = true;
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      notify('⚓ GPS fraco', 'Precisão ruim há 2 minutos: o alarme não dispara assim.');
+    }
+  }, 5000);
+
+  if (navigator.permissions && navigator.permissions.query) {
+    navigator.permissions.query({name: 'geolocation'}).then(r => {
+      st.perm = (r.state === 'granted');
+      if (st.perm || st.armed) ensureWatch();
+      r.onchange = () => { st.perm = (r.state === 'granted'); if (st.perm) ensureWatch(); };
+    }).catch(() => { if (st.armed) ensureWatch(); });
+  } else if (st.armed) ensureWatch();
+  if (st.armed) keepAwake();
+
+  return {
+    state(){
+      const age = pos ? Math.round((Date.now() - pos.ts) / 1000) : undefined;
+      return JSON.stringify({
+        armed: st.armed, alarm: st.alarm, radius: st.radius, perm: st.perm,
+        battery: true, gpsOn: true,
+        alat: st.alat, alon: st.alon,
+        lat: pos ? pos.lat : undefined, lon: pos ? pos.lon : undefined,
+        acc: pos ? pos.acc : undefined, age,
+        dist: dist(), max: st.max, track: st.track,
+        noSignal: st.armed && (!pos || age > 60),
+        weak: st.armed && !!pos && pos.acc > 25
+      });
+    },
+    setRadius(v){ st.radius = v; persist(); },
+    askLocation(){ unlockAudio(); ensureWatch(); },
+    markHere(){
+      unlockAudio(); ensureWatch();
+      if (!pos) return 'sem-gps';
+      st.alat = pos.lat; st.alon = pos.lon; st.max = 0; st.track = [[pos.lat, pos.lon]];
+      outCount = 0; persist();
+      return 'ok';
+    },
+    arm(){
+      unlockAudio(); ensureWatch();
+      st.armed = true; outCount = 0; snoozeUntil = 0;
+      const d = dist(); st.max = d || 0;
+      persist(); keepAwake();
+      try {
+        if ('Notification' in window && Notification.permission === 'default')
+          Notification.requestPermission();
+      } catch(e) {}
+    },
+    disarm(){
+      st.armed = false; st.alarm = false; outCount = 0;
+      stopSound(); releaseAwake(); persist();
+    },
+    stopAlarm(){
+      st.alarm = false; outCount = 0;
+      snoozeUntil = Date.now() + 60000; /* volta em 1 min se continuar fora */
+      stopSound();
+    },
+    testAlarm(){
+      unlockAudio(); beep();
+      setTimeout(beep, 1400); setTimeout(beep, 2800);
+      if (navigator.vibrate) navigator.vibrate(300);
+    }
+  };
+})();
+const A = window.Ancora || WebAncora;
+const $ = id => document.getElementById(id);
+let S = {}, editing = false;
+
+function getState(){ try{ return JSON.parse(A.state()); }catch(e){ return {}; } }
+
+function setR(v){
+  v = Math.max(5, Math.min(1000, Math.round(+v || 40)));
+  $('radius').value = v; $('slider').value = Math.min(300, Math.max(10, v));
+  if (A) A.setRadius(v); S.radius = v; draw();
+}
+$('minus').onclick = () => setR((+$('radius').value||40) - 5);
+$('plus').onclick = () => setR((+$('radius').value||40) + 5);
+$('slider').oninput = e => setR(e.target.value);
+$('radius').onfocus = () => editing = true;
+$('radius').onblur = () => { editing = false; setR($('radius').value); };
+$('radius').onchange = () => setR($('radius').value);
+
+$('bMark').onclick = () => {
+  if (!A) return;
+  if (!S.perm) { A.askLocation(); return; }
+  if (S.armed && !confirm('A vigia está ligada. Marcar a âncora de novo neste ponto?')) return;
+  const r = A.markHere();
+  if (r !== 'ok') alert('Ainda sem posição do GPS. Espere alguns segundos ao ar livre e tente de novo.');
+  else if (S.acc > 15) alert('Âncora marcada, mas a precisão está em ±' + Math.round(S.acc) + ' m. Se puder, espere o GPS melhorar e marque de novo.');
+  tick();
+};
+$('bArm').onclick = () => {
+  if (!A) return;
+  if (S.alat === undefined) { alert('Marque a âncora primeiro.'); return; }
+  A.arm(); setTimeout(tick, 600);
+};
+$('bDisarm').onclick = () => { if (A && confirm('Desligar a vigia da âncora?')) { A.disarm(); setTimeout(tick, 400); } };
+$('bStopAlarm').onclick = () => { if (A) A.stopAlarm(); setTimeout(tick, 300); };
+$('bTest').onclick = () => A && A.testAlarm();
+$('bPerm').onclick = () => A && A.askLocation();
+
+function accClass(a){ return a < 0 ? 'mid' : a <= 8 ? 'good' : a <= 20 ? 'mid' : 'badc'; }
+function accWord(a){ return a <= 8 ? 'boa' : a <= 20 ? 'média' : 'ruim'; }
+
+function tick(){
+  S = getState();
+  const has = S.alat !== undefined;
+  if (!editing && S.radius) { $('radius').value = S.radius; $('slider').value = Math.min(300, Math.max(10, S.radius)); }
+
+  const out = has && S.dist !== undefined && S.dist > S.radius;
+  $('dist').textContent = has && S.dist !== undefined ? Math.round(S.dist) + ' m' : '–';
+  $('dist').className = out ? 'badc' : '';
+  $('distOf').textContent = has ? 'da âncora · raio ' + S.radius + ' m' : 'sem âncora marcada';
+  if (S.lat !== undefined) {
+    const old = S.age > 10 ? ' · última leitura há ' + S.age + ' s' : '';
+    $('acc').textContent = (S.acc >= 0 ? '±' + Math.round(S.acc) + ' m (' + accWord(S.acc) + ')' : 'sem precisão') + old;
+    $('acc').className = 'acc ' + accClass(S.acc);
+  } else { $('acc').textContent = S.perm ? 'esperando sinal…' : 'sem permissão'; $('acc').className = 'acc mid'; }
+  $('max').textContent = has && S.max ? Math.round(S.max) + ' m' : '–';
+
+  const pill = $('pill');
+  if (S.alarm) { pill.textContent = 'ALARME'; pill.className = 'pill alarm'; }
+  else if (S.armed && (S.noSignal || S.weak)) { pill.textContent = S.noSignal ? 'Sem GPS' : 'GPS fraco'; pill.className = 'pill warn'; }
+  else if (S.armed) { pill.textContent = 'Vigiando'; pill.className = 'pill on'; }
+  else { pill.textContent = 'Desligado'; pill.className = 'pill'; }
+
+  $('bStopAlarm').classList.toggle('hidden', !S.alarm);
+  $('bArm').classList.toggle('hidden', !!S.armed);
+  $('bDisarm').classList.toggle('hidden', !S.armed);
+  $('bPerm').classList.toggle('hidden', !!S.perm);
+  $('bMark').textContent = has ? '⚓ Marcar âncora de novo aqui' : '⚓ Marcar âncora aqui';
+
+  let m = '';
+  if (S.armed && S.noSignal) m += '<div class="msg bad">Sem sinal de GPS. A vigia não consegue ver o barco agora.</div>';
+  else if (S.armed && S.weak) m += '<div class="msg warn">GPS fraco: enquanto estiver assim, o alarme não dispara.</div>';
+  if (!S.perm) m += '<div class="msg warn">Este site precisa da sua localização precisa (GPS) para vigiar a âncora. Toque em Permitir localização.</div>';
+  $('msgs').innerHTML = m;
+  draw();
+}
+
+// ---------- mapa (Leaflet) ----------
+const DIRS=['N','NE','L','SE','S','SO','O','NO'];
+const card8=d=>DIRS[Math.round(((d%360)+360)%360/45)%8];
+let map=null, layers={}, base='sat', seaOn=false, follow=true, drawn={};
+function initMap(){
+  if (!window.L || map) return;
+  map = L.map('map',{zoomControl:true,attributionControl:true}).setView([-23.78,-45.36],16);
+  layers.sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,attribution:'Imagens © Esri'});
+  layers.map = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,attribution:'Mapa © Esri'});
+  layers.sea = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenSeaMap'});
+  try { const sb = localStorage.getItem('baseAncora'); if (sb === 'sat' || sb === 'map') base = sb; else base = 'sat'; } catch(e) {}
+  layers[base].addTo(map);
+  setTimeout(() => markBase(), 0);
+  drawn.circle = L.circle([0,0],{radius:40,color:'#3ccf7c',weight:3,dashArray:'10 8',fillColor:'#3ccf7c',fillOpacity:.15});
+  drawn.track = L.polyline([],{color:'#ffc400',weight:3,opacity:.9});
+  drawn.acc = L.circle([0,0],{radius:5,stroke:false,fillColor:'#50a0ff',fillOpacity:.25});
+  drawn.boat = L.circleMarker([0,0],{radius:10,color:'#fff',weight:3,fillColor:'#2f8cff',fillOpacity:1});
+  drawn.anchor = L.marker([0,0],{icon:L.divIcon({className:'anc',html:'⚓',iconSize:[30,30],iconAnchor:[15,15]}),interactive:false});
+  const wb = L.control({position:'topright'});
+  wb.onAdd = () => { const d=L.DomUtil.create('div','windbox'); d.id='windbox'; d.innerHTML='<span class="ar">–</span>vento'; return d; };
+  wb.addTo(map);
+  map.on('dragstart', () => { follow=false; });
+  document.getElementById('map').addEventListener('touchstart', e => { if (e.touches.length > 1) follow=false; }, {passive:true});
+  window.addEventListener('resize', () => { if (map) { map.invalidateSize(); fitView(false); } });
+}
+function markBase(){
+  $('lSat').setAttribute('aria-pressed', base==='sat'); $('lMap').setAttribute('aria-pressed', base==='map');
+}
+function setBase(b){
+  if (!map) return; base=b;
+  ['sat','map'].forEach(k => { if (map.hasLayer(layers[k])) map.removeLayer(layers[k]); });
+  layers[b].addTo(map); layers[b].bringToBack();
+  try { localStorage.setItem('baseAncora', b); } catch(e) {}
+  markBase();
+}
+$('lSat').onclick=()=>setBase('sat');
+$('lMap').onclick=()=>setBase('map');
+$('lSea').onclick=()=>{ if(!map)return; seaOn=!seaOn; seaOn?layers.sea.addTo(map):map.removeLayer(layers.sea); $('lSea').setAttribute('aria-pressed',seaOn); };
+$('lCenter').onclick=()=>{ follow=true; if (map) map.invalidateSize({pan:false}); fitView(true); };
+
+function put(layer, on){ if(!map)return; if(on && !map.hasLayer(layer)) layer.addTo(map); if(!on && map.hasLayer(layer)) map.removeLayer(layer); }
+function fitView(force){
+  if (!map || (!follow && !force)) return;
+  const has = S.alat !== undefined, pos = S.lat !== undefined;
+  if (has) {
+    let b = L.latLng(S.alat,S.alon).toBounds(Math.max(S.radius||40, S.dist||0)*2.6);
+    if (pos) b = b.extend([S.lat,S.lon]);
+    map.fitBounds(b,{animate:false,maxZoom:19});
+  } else if (pos) map.setView([S.lat,S.lon], Math.max(map.getZoom(),16), {animate:false});
+}
+let firstFit=true;
+function draw(){
+  initMap(); if(!map) return;
+  const el = document.getElementById('map'), sz = map.getSize();
+  if (el.clientWidth !== sz.x || el.clientHeight !== sz.y) map.invalidateSize({pan:false});
+  if (map.getSize().x === 0) return;
+  const has = S.alat !== undefined, pos = S.lat !== undefined;
+  put(drawn.circle, has); put(drawn.anchor, has); put(drawn.track, has); put(drawn.boat, pos); put(drawn.acc, pos && S.acc>0);
+  if (has) {
+    drawn.circle.setLatLng([S.alat,S.alon]); drawn.circle.setRadius(S.radius||40);
+    drawn.anchor.setLatLng([S.alat,S.alon]);
+    drawn.track.setLatLngs((S.track||[]).map(p=>[p[0],p[1]]));
+  }
+  if (pos) {
+    drawn.boat.setLatLng([S.lat,S.lon]);
+    drawn.boat.setStyle({fillColor:(has && S.dist > S.radius)?'#ff3b30':'#2f8cff'});
+    if (S.acc>0){ drawn.acc.setLatLng([S.lat,S.lon]); drawn.acc.setRadius(S.acc); }
+  }
+  if (firstFit && (has||pos)) { firstFit=false; fitView(true); } else fitView(false);
+}
+
+// ---------- vento previsto ----------
+let W = null, wFetchAt = 0, wPos = null;
+try { W = JSON.parse(localStorage.getItem('ventoAncora')||'null'); } catch(e) {}
+function windPoint(){ return S.alat!==undefined ? [S.alat,S.alon] : (S.lat!==undefined ? [S.lat,S.lon] : null); }
+function farKm(a,b){ return !a||!b ? 1e9 : Math.hypot((a[0]-b[0])*111,(a[1]-b[1])*111*Math.cos(a[0]*Math.PI/180)); }
+async function loadWind(){
+  const pt = windPoint(); if (!pt) return;
+  const now = Date.now();
+  if (W && now - wFetchAt < 30*60000 && farKm(pt, wPos) < 5) return;
+  if (W && W.pt && farKm(pt, W.pt) < 5 && now - W.at < 30*60000) { wFetchAt = W.at; wPos = W.pt; return; }
+  wFetchAt = now; wPos = pt;
+  try {
+    const u = 'https://api.open-meteo.com/v1/forecast?latitude='+pt[0].toFixed(4)+'&longitude='+pt[1].toFixed(4)
+      +'&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn&timezone=auto&past_hours=1&forecast_hours=25';
+    const r = await fetch(u); if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    W = {at:now, pt, t:j.hourly.time, ws:j.hourly.wind_speed_10m, wd:j.hourly.wind_direction_10m, wg:j.hourly.wind_gusts_10m};
+    try { localStorage.setItem('ventoAncora', JSON.stringify(W)); } catch(e) {}
+  } catch(e) { wFetchAt = now - 25*60000; /* tenta de novo em 5 min */ }
+  renderWind();
+}
+function nowIdx(){
+  if (!W) return -1;
+  const d = new Date(), pad=n=>String(n).padStart(2,'0');
+  const key = d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':00';
+  let i = W.t.indexOf(key);
+  if (i < 0) i = W.t.findIndex(t => t > key) - 1;
+  return i;
+}
+function arrowFor(dir){ return '<span class="ar" style="transform:rotate('+((dir+180)%360)+'deg);display:inline-block">↑</span>'; }
+function opp(dir){ return card8(dir+180); }
+function renderWind(){
+  if (!W) { $('windSum').textContent = navigator.onLine===false ? 'Sem internet para buscar o vento.' : 'Buscando previsão…'; return; }
+  let i0 = nowIdx(); if (i0 < 0) i0 = 0;
+  const hrs = [];
+  for (let i=i0; i<Math.min(W.t.length, i0+24); i++) hrs.push(i);
+  if (!hrs.length) { $('windSum').textContent='Previsão vencida. Abra com internet para atualizar.'; return; }
+  const d0 = W.wd[i0], s0 = W.ws[i0];
+  let turn = -1;
+  for (const i of hrs.slice(1)) {
+    const diff = Math.abs(((W.wd[i]-d0+540)%360)-180);
+    if (diff >= 90 && W.ws[i] >= 5) { turn = i; break; }
+  }
+  let gMax = 0, gAt = i0; hrs.slice(0,12).forEach(i=>{ if (W.wg[i] > gMax) { gMax = W.wg[i]; gAt = i; } });
+  let sum = 'Agora: vento de <b>'+card8(d0)+'</b>, '+Math.round(s0)+' nós. O barco fica para o lado <b>'+opp(d0)+'</b> da âncora.';
+  if (turn >= 0) sum += '<br><b style="color:var(--warn)">Às '+W.t[turn].slice(11,13)+'h o vento vira para '+card8(W.wd[turn])+'</b> ('+Math.round(W.ws[turn])+' nós): o barco gira para o lado '+opp(W.wd[turn])+'. Confira se tem espaço desse lado.';
+  else sum += '<br>Sem virada forte de vento nas próximas 24 h.';
+  sum += '<br>Maior rajada nas próximas 12 h: <b>'+Math.round(gMax)+' nós</b> às '+W.t[gAt].slice(11,13)+'h.';
+  $('windSum').innerHTML = sum;
+  $('hours').innerHTML = hrs.map(i => '<div class="h'+(i===i0?' now':'')+(i===turn?' turn':'')+'">'+(i===i0?'agora':W.t[i].slice(11,13)+'h')
+    + arrowFor(W.wd[i]) + card8(W.wd[i]) + '<b>'+Math.round(W.ws[i])+'</b><span class="mute">raj '+Math.round(W.wg[i])+'</span></div>').join('');
+  const mins = Math.round((Date.now()-W.at)/60000);
+  $('windAge').textContent = 'Previsão Open-Meteo, buscada há '+(mins<1?'menos de 1':mins)+' min. Seta: para onde o vento sopra.';
+  const wb = document.getElementById('windbox');
+  if (wb) wb.innerHTML = arrowFor(d0) + 'de ' + card8(d0) + '<br>' + Math.round(s0) + ' nós';
+}
+setInterval(loadWind, 60000);
+setInterval(renderWind, 60000);
+
+tick();
+setInterval(tick, 1000);
+setTimeout(()=>{loadWind();renderWind();}, 1500);
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>

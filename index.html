@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Previsão do mar</title>
+<meta name="description" content="Previsão do mar para quem sai de barco no litoral do Brasil: vento, ondas, maré, boletim da Marinha, locais bons para ficar e alarme de âncora.">
+<meta name="theme-color" content="#0e5a7a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Previsão mar">
 <meta name="claude:search" content="Site simples de previsão do mar para quem sai de barco no litoral do Brasil. Mostra um aviso se vale a pena sair e qual lado da ilha fica mais abrigado, com vento, ondas, maré e fase da lua, e um mini mapa com as áreas de previsão da Marinha (Alfa a Hotel). Parecido com um boletim náutico ou painel de surf e pesca.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -25,6 +34,8 @@ header{background:var(--sea);color:#fff}
 .ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 select,input,button{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
 header select{border:0}
+.ancLink{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;background:var(--flag);color:#1b1b1b;font-weight:600;text-decoration:none}
+#installBtn{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55);font-weight:600}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--flag);outline-offset:2px}
 .hero{background:var(--sea);color:#fff;padding-bottom:28px}
@@ -117,6 +128,8 @@ details{margin-top:10px}
  <div class="wrap top">
   <h1>Previsão do mar</h1>
   <div class="ctrl">
+   <a class="ancLink" href="ancora.html">⚓ Alarme de âncora</a>
+   <button id="installBtn" type="button" hidden>Instalar app</button>
    <label for="place" class="note">Local</label>
    <select id="place"></select>
    <label for="boat" class="note">Barco</label>
@@ -624,6 +637,26 @@ refreshPlace();
 loadBulletin();
 loadAreas().then(o=>{st.areas=o;drawArea()}).catch(()=>{st.areas=null;st.areasFailed=true;drawArea()});
 }
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+let installPrompt = null;
+const installBtn = document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installPrompt = e;
+  if (installBtn) installBtn.hidden = false;
+});
+if (installBtn) installBtn.addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice.catch(() => {});
+  installPrompt = null;
+  installBtn.hidden = true;
+});
+window.addEventListener('appinstalled', () => { if (installBtn) installBtn.hidden = true; });
 </script>
 </body>
 </html>
