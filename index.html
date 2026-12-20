@@ -406,7 +406,7 @@ const num=(x,k=0)=>x==null||isNaN(x)?'–':x.toFixed(k).replace('.',',');
 const px=(lat,lon)=>[(lon+74)*10,(6-lat)*10];
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
-let st={place:0,day:0,area:null,boat:'lancha21',custom:null,failed:false,loc:null,areas:null,areasFailed:false,bulletinLive:'pending'};
+let st={place:0,day:0,area:null,boat:'barco40',custom:null,failed:false,loc:null,areas:null,areasFailed:false,bulletinLive:'pending'};
 
 function areaFor(lat,lon){
  if(lat<-28.5)return'A';if(lat<-22.97)return'C';if(lat<-17.7)return'D';if(lat<-12.97)return'E';
