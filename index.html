@@ -31,11 +31,15 @@ a{color:inherit}
 header{background:var(--sea);color:#fff}
 .top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:16px}
 .top h1{font-size:34px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:48px;height:48px;flex:none;border-radius:11px;border:1px solid rgba(255,255,255,.45);box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 select,input,button{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
 header select{border:0}
-.ancLink{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;background:var(--flag);color:#1b1b1b;font-weight:600;text-decoration:none}
-#installBtn{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55);font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:16px}
+.tab{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55);font-weight:600;text-decoration:none}
+.tab.active{background:var(--flag);color:#1b1b1b;border-color:var(--flag);font-weight:700}
+.tab[hidden]{display:none}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--flag);outline-offset:2px}
 .hero{background:var(--sea);color:#fff;padding-bottom:28px}
@@ -126,10 +130,11 @@ details{margin-top:10px}
 <body>
 <header>
  <div class="wrap top">
-  <h1>Previsão do mar</h1>
+  <div class="brand">
+   <svg class="logo" viewBox="0 0 108 108" aria-hidden="true" focusable="false"><rect width="108" height="108" fill="#0e5a7a"/><g fill="none" stroke-linecap="round"><circle cx="54" cy="30" r="5" stroke="#fff" stroke-width="4"/><path d="M54,35 L54,79 M44,45 L64,45 M35,62 Q38,78 54,79 Q70,78 73,62" stroke="#fff" stroke-width="4.5"/><path d="M31,66 L35,61 L40,65 M77,66 L73,61 L68,65" stroke="#ffc400" stroke-width="4.5" stroke-linejoin="round"/></g></svg>
+   <h1>Previsão do mar</h1>
+  </div>
   <div class="ctrl">
-   <a class="ancLink" href="ancora.html">⚓ Alarme de âncora</a>
-   <button id="installBtn" type="button" hidden>Instalar app</button>
    <label for="place" class="note">Local</label>
    <select id="place"></select>
    <label for="boat" class="note">Barco</label>
@@ -140,6 +145,11 @@ details{margin-top:10px}
    </span>
   </div>
  </div>
+ <nav class="wrap tabs" aria-label="Telas do aplicativo">
+  <span class="tab active" aria-current="page">Previsão do mar</span>
+  <a class="tab" href="ancora.html">⚓ Alarme de âncora</a>
+  <button class="tab" id="installBtn" type="button" hidden>Instalar app Android</button>
+ </nav>
  <div class="wrap quickWrap">
   <span class="qlabel">Busca rápida</span>
   <div id="quick" role="group" aria-label="Locais de busca rápida"></div>
