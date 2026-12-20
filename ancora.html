@@ -79,7 +79,7 @@ h2{font-size:18px;margin:0 0 6px}
   <div class="mapbar">
    <button id="lSat" aria-pressed="true">Satélite</button>
    <button id="lMap" aria-pressed="false">Mapa</button>
-   <button id="lSea" aria-pressed="false">Marcas náuticas</button>
+   <button id="lSea" aria-pressed="true">Marcas náuticas</button>
    <button id="lCenter">Centralizar</button>
   </div>
   <div class="mute">Mapa precisa de internet. O alarme funciona sem internet.</div>
@@ -387,12 +387,13 @@ function tick(){
   if (!S.perm) m += '<div class="msg warn">Este site precisa da sua localização precisa (GPS) para vigiar a âncora. Toque em Permitir localização.</div>';
   $('msgs').innerHTML = m;
   draw();
+  maybeLoadWind(); /* posição chegou/mudou: busca o vento na hora, sem esperar o minuto */
 }
 
 // ---------- mapa (Leaflet) ----------
 const DIRS=['N','NE','L','SE','S','SO','O','NO'];
 const card8=d=>DIRS[Math.round(((d%360)+360)%360/45)%8];
-let map=null, layers={}, base='sat', seaOn=false, follow=true, drawn={};
+let map=null, layers={}, base='sat', seaOn=true, follow=true, drawn={};
 function initMap(){
   if (!window.L || map) return;
   map = L.map('map',{zoomControl:true,attributionControl:true}).setView([-23.78,-45.36],16);
@@ -401,6 +402,7 @@ function initMap(){
   layers.sea = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenSeaMap'});
   try { const sb = localStorage.getItem('baseAncora'); if (sb === 'sat' || sb === 'map') base = sb; else base = 'sat'; } catch(e) {}
   layers[base].addTo(map);
+  layers.sea.addTo(map); // marcas náuticas já ligadas ao abrir (dá para desligar no botão)
   setTimeout(() => markBase(), 0);
   drawn.circle = L.circle([0,0],{radius:40,color:'#3ccf7c',weight:3,dashArray:'10 8',fillColor:'#3ccf7c',fillOpacity:.15});
   drawn.track = L.polyline([],{color:'#ffc400',weight:3,opacity:.9});
@@ -462,24 +464,54 @@ function draw(){
 
 // ---------- vento previsto ----------
 let W = null, wFetchAt = 0, wPos = null;
+let wLoading = false, wFailed = false, wRetryAt = 0;
 try { W = JSON.parse(localStorage.getItem('ventoAncora')||'null'); } catch(e) {}
+if (!W || !Array.isArray(W.t) || !W.t.length || !Array.isArray(W.ws) || !Array.isArray(W.wd) || !Array.isArray(W.wg)) W = null;
 function windPoint(){ return S.alat!==undefined ? [S.alat,S.alon] : (S.lat!==undefined ? [S.lat,S.lon] : null); }
 function farKm(a,b){ return !a||!b ? 1e9 : Math.hypot((a[0]-b[0])*111,(a[1]-b[1])*111*Math.cos(a[0]*Math.PI/180)); }
+function windFresh(pt, now){
+  return !!W && ((now - wFetchAt < 30*60000 && farKm(pt, wPos) < 5)
+    || (W.pt && farKm(pt, W.pt) < 5 && now - W.at < 30*60000));
+}
 async function loadWind(){
-  const pt = windPoint(); if (!pt) return;
+  const pt = windPoint();
+  if (!pt) { renderWind(); return; } /* sem posição: a tela diz isso, não fica "buscando" */
+  if (wLoading || Date.now() < wRetryAt) return;
   const now = Date.now();
-  if (W && now - wFetchAt < 30*60000 && farKm(pt, wPos) < 5) return;
-  if (W && W.pt && farKm(pt, W.pt) < 5 && now - W.at < 30*60000) { wFetchAt = W.at; wPos = W.pt; return; }
-  wFetchAt = now; wPos = pt;
+  if (windFresh(pt, now)) {
+    if (W.pt && farKm(pt, W.pt) < 5) { wFetchAt = W.at; wPos = W.pt; }
+    wFailed = false; renderWind(); return;
+  }
+  wLoading = true; renderWind();
+  const ctl = ('AbortController' in window) ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 12000) : null; /* rede travada não prende a tela */
   try {
     const u = 'https://api.open-meteo.com/v1/forecast?latitude='+pt[0].toFixed(4)+'&longitude='+pt[1].toFixed(4)
       +'&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn&timezone=auto&past_hours=1&forecast_hours=25';
-    const r = await fetch(u); if (!r.ok) throw new Error(r.status);
+    const r = await fetch(u, ctl ? {signal: ctl.signal} : undefined);
+    if (!r.ok) throw new Error(r.status);
     const j = await r.json();
-    W = {at:now, pt, t:j.hourly.time, ws:j.hourly.wind_speed_10m, wd:j.hourly.wind_direction_10m, wg:j.hourly.wind_gusts_10m};
+    if (!j.hourly || !Array.isArray(j.hourly.time) || !j.hourly.time.length
+        || !Array.isArray(j.hourly.wind_speed_10m) || !Array.isArray(j.hourly.wind_direction_10m)
+        || !Array.isArray(j.hourly.wind_gusts_10m)) throw new Error('resposta sem vento');
+    W = {at:Date.now(), pt, t:j.hourly.time, ws:j.hourly.wind_speed_10m, wd:j.hourly.wind_direction_10m, wg:j.hourly.wind_gusts_10m};
+    wFetchAt = W.at; wPos = pt; wFailed = false; wRetryAt = 0;
     try { localStorage.setItem('ventoAncora', JSON.stringify(W)); } catch(e) {}
-  } catch(e) { wFetchAt = now - 25*60000; /* tenta de novo em 5 min */ }
+  } catch(e) {
+    wFailed = true; wRetryAt = Date.now() + 30000; /* nova tentativa em 30 s, com aviso na tela */
+  } finally {
+    if (timer) clearTimeout(timer);
+    wLoading = false;
+  }
   renderWind();
+}
+/* Chamado a cada segundo pelo tick(): assim que a posição chega (ou muda
+   de lugar), busca o vento sem esperar o intervalo de 1 minuto. */
+function maybeLoadWind(){
+  const pt = windPoint();
+  if (!pt) { if (!W) renderWind(); return; }
+  if (wLoading || Date.now() < wRetryAt) return;
+  if (!windFresh(pt, Date.now())) loadWind();
 }
 function nowIdx(){
   if (!W) return -1;
@@ -492,11 +524,27 @@ function nowIdx(){
 function arrowFor(dir){ return '<span class="ar" style="transform:rotate('+((dir+180)%360)+'deg);display:inline-block">↑</span>'; }
 function opp(dir){ return card8(dir+180); }
 function renderWind(){
-  if (!W) { $('windSum').textContent = navigator.onLine===false ? 'Sem internet para buscar o vento.' : 'Buscando previsão…'; return; }
+  if (!W) {
+    let msg;
+    if (!windPoint()) msg = S.perm
+      ? 'Esperando o sinal do GPS para buscar o vento aqui…'
+      : 'Para ver o vento aqui, permita a localização (botão Permitir localização, no topo).';
+    else if (wFailed) msg = navigator.onLine===false
+      ? 'Sem internet para buscar o vento. Tento de novo em instantes.'
+      : 'Não consegui buscar o vento agora. Tento de novo em instantes — confira a internet.';
+    else msg = 'Buscando previsão…';
+    if ($('windSum').textContent !== msg) $('windSum').textContent = msg;
+    if ($('hours').innerHTML) $('hours').innerHTML = '';
+    if ($('windAge').textContent) $('windAge').textContent = '';
+    return;
+  }
   let i0 = nowIdx(); if (i0 < 0) i0 = 0;
   const hrs = [];
   for (let i=i0; i<Math.min(W.t.length, i0+24); i++) hrs.push(i);
-  if (!hrs.length) { $('windSum').textContent='Previsão vencida. Abra com internet para atualizar.'; return; }
+  if (!hrs.length) {
+    $('windSum').textContent = 'Previsão vencida.' + (wFailed ? ' Não consegui atualizar agora — confira a internet.' : ' Atualizando…');
+    return;
+  }
   const d0 = W.wd[i0], s0 = W.ws[i0];
   let turn = -1;
   for (const i of hrs.slice(1)) {
@@ -512,7 +560,8 @@ function renderWind(){
   $('hours').innerHTML = hrs.map(i => '<div class="h'+(i===i0?' now':'')+(i===turn?' turn':'')+'">'+(i===i0?'agora':W.t[i].slice(11,13)+'h')
     + arrowFor(W.wd[i]) + card8(W.wd[i]) + '<b>'+Math.round(W.ws[i])+'</b><span class="mute">raj '+Math.round(W.wg[i])+'</span></div>').join('');
   const mins = Math.round((Date.now()-W.at)/60000);
-  $('windAge').textContent = 'Previsão Open-Meteo, buscada há '+(mins<1?'menos de 1':mins)+' min. Seta: para onde o vento sopra.';
+  $('windAge').textContent = 'Previsão Open-Meteo, buscada há '+(mins<1?'menos de 1':mins)+' min. Seta: para onde o vento sopra.'
+    + (wFailed ? ' Não consegui atualizar agora; tentando de novo.' : '');
   const wb = document.getElementById('windbox');
   if (wb) wb.innerHTML = arrowFor(d0) + 'de ' + card8(d0) + '<br>' + Math.round(s0) + ' nós';
 }
@@ -521,7 +570,7 @@ setInterval(renderWind, 60000);
 
 tick();
 setInterval(tick, 1000);
-setTimeout(()=>{loadWind();renderWind();}, 1500);
+renderWind();
 </script>
 <script>
 if ('serviceWorker' in navigator) {
