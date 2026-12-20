@@ -40,6 +40,16 @@ header select{border:0}
 .tab{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55);font-weight:600;text-decoration:none}
 .tab.active{background:var(--flag);color:#1b1b1b;border-color:var(--flag);font-weight:700}
 .tab[hidden]{display:none}
+.iosSheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(4,24,34,.55);padding:16px}
+.iosSheet[hidden]{display:none}
+@media(min-width:640px){.iosSheet{align-items:center}}
+.iosCard{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+.iosCard h2{font-size:26px;margin-bottom:8px}
+.iosCard p{margin:0 0 12px}
+.iosCard ol{margin:0 0 16px;padding-left:22px}
+.iosCard li{margin:0 0 10px}
+.iosCard .shareIco{display:inline-block;vertical-align:-4px;width:20px;height:20px;color:var(--sea)}
+.iosClose{width:100%;background:var(--flag);color:#1b1b1b;border-color:var(--flag);font-weight:700}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--flag);outline-offset:2px}
 .hero{background:var(--sea);color:#fff;padding-bottom:28px}
@@ -153,7 +163,21 @@ details{margin-top:10px}
   <span class="tab active" aria-current="page">Previsão do mar</span>
   <a class="tab" href="ancora.html">⚓ Alarme de âncora</a>
   <button class="tab" id="installBtn" type="button" hidden>Instalar app Android</button>
+  <button class="tab" id="installIosBtn" type="button" hidden aria-haspopup="dialog">Instalar app iPhone</button>
  </nav>
+ <div class="iosSheet" id="iosSheet" hidden>
+  <div class="iosCard" role="dialog" aria-modal="true" aria-labelledby="iosTitle">
+   <h2 id="iosTitle">Instalar no iPhone</h2>
+   <p>A Apple não deixa instalar com um toque só, mas é rapidinho:</p>
+   <ol>
+    <li>Toque em <strong>Compartilhar</strong> <svg class="shareIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v10"/><path d="M8.5 6.5 12 3l3.5 3.5"/><path d="M6 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg> — o quadradinho com seta para cima, embaixo no Safari.</li>
+    <li>Toque em <strong>Adicionar à Tela de Início</strong>.</li>
+    <li>Toque em <strong>Adicionar</strong>, no canto de cima.</li>
+   </ol>
+   <p>Pronto: o ícone da ondinha fica na sua tela, igual aplicativo.</p>
+   <button class="iosClose" id="iosClose" type="button">Entendi</button>
+  </div>
+ </div>
  <div class="wrap quickWrap">
   <span class="qlabel">Busca rápida</span>
   <div id="quick" role="group" aria-label="Locais de busca rápida"></div>
@@ -672,6 +696,29 @@ if (installBtn) installBtn.addEventListener('click', async () => {
   installBtn.hidden = true;
 });
 window.addEventListener('appinstalled', () => { if (installBtn) installBtn.hidden = true; });
+
+// iPhone/iPad: a Apple não libera instalação automática por botão;
+// o botão abre os passos do "Adicionar à Tela de Início".
+const installIosBtn = document.getElementById('installIosBtn');
+const iosSheet = document.getElementById('iosSheet');
+const iosClose = document.getElementById('iosClose');
+const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const jaInstalado = window.matchMedia('(display-mode: standalone)').matches ||
+  window.navigator.standalone === true;
+if (installIosBtn && isIOS && !jaInstalado) installIosBtn.hidden = false;
+const fechaIos = () => {
+  if (!iosSheet || iosSheet.hidden) return;
+  iosSheet.hidden = true;
+  if (installIosBtn) installIosBtn.focus();
+};
+if (installIosBtn && iosSheet) installIosBtn.addEventListener('click', () => {
+  iosSheet.hidden = false;
+  if (iosClose) iosClose.focus();
+});
+if (iosClose) iosClose.addEventListener('click', fechaIos);
+if (iosSheet) iosSheet.addEventListener('click', e => { if (e.target === iosSheet) fechaIos(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fechaIos(); });
 </script>
 </body>
 </html>
