@@ -97,7 +97,11 @@ details{margin-top:10px}
 #quick{display:flex;flex-wrap:wrap;gap:6px}
 #quick button{min-height:38px;padding:0 12px;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);font-size:15px}
 #quick button[aria-pressed=true]{background:#fff;color:var(--sea);font-weight:600}
-.boatWrap{position:relative;display:inline-flex;align-items:center;gap:6px}
+.boatWrap{position:relative;display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+#boat{display:flex;flex-wrap:wrap;gap:6px}
+#boat button{min-height:38px;padding:0 12px;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);font-size:15px}
+#boat button[aria-pressed=true]{background:#fff;color:var(--sea);font-weight:600}
+#boat .tick{display:inline-block;width:1em;text-align:center}
 #boatInfoBtn{width:44px;height:44px;min-height:44px;border-radius:50%;padding:0;font-weight:700;font-style:italic;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.45)}
 #boatInfo{position:absolute;top:calc(100% + 8px);right:0;z-index:20;width:min(320px,86vw);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:15px}
 #boatInfo[hidden]{display:none}
@@ -137,9 +141,9 @@ details{margin-top:10px}
   <div class="ctrl">
    <label for="place" class="note">Local</label>
    <select id="place"></select>
-   <label for="boat" class="note">Barco</label>
+   <span class="note" id="boatLabel">Barco</span>
    <span class="boatWrap">
-    <select id="boat"></select>
+    <span id="boat" role="group" aria-labelledby="boatLabel"></span>
     <button id="boatInfoBtn" type="button" aria-label="O que muda com o barco" aria-expanded="false" aria-controls="boatInfo">i</button>
     <span id="boatInfo" role="note" hidden></span>
    </span>
@@ -549,6 +553,9 @@ function drawMoon(){
 function drawQuick(){
  $('quick').innerHTML=PLACES.map((p,i)=>p.quick?`<button type="button" data-p="${i}" aria-pressed="${st.place===i}">${esc(p.q)}</button>`:'').join('');
 }
+function drawBoats(){
+ $('boat').innerHTML=BOATS.map(b=>`<button type="button" data-boat="${b.id}" aria-pressed="${st.boat===b.id}"><span class="tick" aria-hidden="true">${st.boat===b.id?'✓':''}</span>${esc(b.n)}</button>`).join('');
+}
 function drawBoatInfo(){
  const b=curBoat();
  $('boatInfo').innerHTML=`<p><b>O que muda com o barco?</b></p><p>A previsão é a mesma. O que muda é o limite de vento, rajada e onda para o mar ser bom, de atenção ou ruim para o seu barco.</p><p>Para <b>${esc(b.n)}</b>, hora boa é vento até ${b.good.ws} nós, rajada até ${b.good.wg} nós e ondas até ${num(b.good.wh,1)} m. Acima de ${b.warn.ws} nós, rajada de ${b.warn.wg} nós ou ondas de ${num(b.warn.wh,1)} m, é mar ruim.</p>`;
@@ -583,7 +590,7 @@ function drawBulletin(){
  }
  $('bulletin').innerHTML=`<h2>Boletim da Marinha — hoje</h2><p><b>${esc(p.n)}</b> fica na <b>área ${a.name}</b> (${esc(a.lim)}).</p>${body}${NAVY_LINKS}`;
 }
-function drawAll(){drawQuick();drawDays();drawHero();drawBulletin();drawBoatInfo();drawMap();drawArea();drawHours();drawTides();drawMoon()}
+function drawAll(){drawQuick();drawBoats();drawDays();drawHero();drawBulletin();drawBoatInfo();drawMap();drawArea();drawHours();drawTides();drawMoon()}
 
 // ---------- controle ----------
 function fillPlaces(){
@@ -612,7 +619,7 @@ $('cgo').addEventListener('click',()=>{
  st.place='c';store.set('mar.place','c');$('customBox').classList.remove('on');fillPlaces();st.area=areaFor(lat,lon);st.day=0;refreshPlace();
 });
 $('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.place=+b.dataset.p;store.set('mar.place',String(st.place));$('place').value=String(st.place);$('customBox').classList.remove('on');const p=curPlace();st.area=areaFor(p.lat,p.lon);st.day=0;drawQuick();refreshPlace()});
-$('boat').addEventListener('change',e=>{st.boat=e.target.value;store.set('mar.boat2',e.target.value);drawAll()});
+$('boat').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.boat=b.dataset.boat;store.set('mar.boat2',st.boat);drawAll()});
 let boatInfoPinned=false;
 let sideInfoPinned=false;
 function setSideInfo(open){const b=$('sideInfoBtn'),i=$('sideInfo');if(!b||!i)return;i.hidden=!open;b.setAttribute('aria-expanded',String(open))}
@@ -640,9 +647,7 @@ $('map').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preve
 try{const c=store.get('mar.custom');if(c)st.custom=JSON.parse(c)}catch(e){}
 const sp=store.get('mar.place');if(sp==='c'&&st.custom)st.place='c';else if(sp!=null&&PLACES[+sp])st.place=+sp;
 const sb=store.get('mar.boat2');if(sb&&BOATS.some(b=>b.id===sb))st.boat=sb;
-$('boat').innerHTML=BOATS.map(b=>`<option value="${b.id}">${esc(b.n)}</option>`).join('');
-$('boat').value=st.boat;
-fillPlaces();drawQuick();drawMap();drawBulletin();drawBoatInfo();
+fillPlaces();drawQuick();drawBoats();drawMap();drawBulletin();drawBoatInfo();
 refreshPlace();
 loadBulletin();
 loadAreas().then(o=>{st.areas=o;drawArea()}).catch(()=>{st.areas=null;st.areasFailed=true;drawArea()});
