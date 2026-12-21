@@ -66,6 +66,11 @@ button{cursor:pointer}
 .side h3{font-size:22px;margin-bottom:8px}
 .isle{width:100%;max-width:260px;display:block;margin:6px auto 0}
 .note{font-size:13px;opacity:.85}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0 4px}
+.strip div{background:var(--sea2);border-radius:10px;padding:10px 8px;text-align:center}
+.strip b{display:block;font-size:19px;line-height:1.15}
+.strip span{display:block;font-size:12.5px;color:#4f6672;margin-top:2px}
+@media(max-width:480px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .banner{background:var(--flag);color:#1b1b1b;padding:10px 16px;font-weight:500}
 main section{padding-block:28px;border-bottom:1px solid var(--line)}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px}
@@ -443,8 +448,8 @@ function areaFor(lat,lon){
 function curPlace(){return st.place==='c'&&st.custom?st.custom:PLACES[st.place]||PLACES[0]}
 
 // ---------- dados ----------
-const HV='wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation_probability,weather_code';
-const MV='wave_height,wave_direction,wave_period,sea_level_height_msl';
+const HV='wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation_probability,weather_code,pressure_msl,visibility,temperature_2m';
+const MV='wave_height,wave_direction,wave_period,sea_level_height_msl,sea_surface_temperature';
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
 async function loadPlace(p){
  const q=`latitude=${p.lat}&longitude=${p.lon}&timezone=America%2FSao_Paulo&forecast_days=3`;
@@ -452,7 +457,8 @@ async function loadPlace(p){
   getJSON(`https://api.open-meteo.com/v1/forecast?${q}&hourly=${HV}&daily=sunrise,sunset&wind_speed_unit=kn`),
   getJSON(`https://marine-api.open-meteo.com/v1/marine?${q}&hourly=${MV}`)]);
  return {t:w.hourly.time,ws:w.hourly.wind_speed_10m,wd:w.hourly.wind_direction_10m,wg:w.hourly.wind_gusts_10m,pp:w.hourly.precipitation_probability,wc:w.hourly.weather_code,
-  wh:m.hourly.wave_height,wv:m.hourly.wave_direction,wp:m.hourly.wave_period,sl:m.hourly.sea_level_height_msl,sun:w.daily};
+  pr:w.hourly.pressure_msl,vis:w.hourly.visibility,ta:w.hourly.temperature_2m,
+  wh:m.hourly.wave_height,wv:m.hourly.wave_direction,wp:m.hourly.wave_period,sl:m.hourly.sea_level_height_msl,sst:m.hourly.sea_surface_temperature,sun:w.daily};
 }
 async function loadAreas(){
  const la=AREAS.map(a=>a.lat).join(','),lo=AREAS.map(a=>a.lon).join(',');
@@ -499,6 +505,25 @@ function drawDays(){
  const L=st.loc;if(!L)return;const ds=L.sun.time;
  $('days').innerHTML=ds.map((d,i)=>`<button type="button" data-d="${i}" aria-pressed="${i===st.day}">${esc(dayLabel(d,i))}</button>`).join('');
 }
+function stripHTML(L,date){
+ // faixa compacta: hoje usa a hora atual, outro dia usa o meio-dia
+ const now=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+ const nm={};now.forEach(p=>nm[p.type]=p.value);
+ const isToday=date===nm.year+'-'+nm.month+'-'+nm.day;
+ const hh=isToday?String(Math.min(23,+nm.hour)).padStart(2,'0'):'12';
+ let i=L.t.indexOf(date+'T'+hh+':00');if(i<0)i=L.t.findIndex(t=>t.startsWith(date));
+ if(i<0)return'';
+ const pr=L.pr?.[i],pr3=i>=3?L.pr?.[i-3]:null;
+ const trend=pr!=null&&pr3!=null?(pr-pr3>=1?'subindo ↑':pr-pr3<=-1?'caindo ↓':'estável →'):'';
+ const vis=L.vis?.[i],visTxt=vis==null?'–':vis>=20000?'20+ km':num(vis/1000)+' km';
+ const cell=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
+ return `<div class="strip" aria-label="Pressão, visibilidade e temperaturas ${isToday?'agora':'ao meio-dia'}">`+
+  cell(pr==null?'–':num(pr)+' hPa','Pressão'+(trend?' · '+trend:''))+
+  cell(visTxt,'Visibilidade')+
+  cell(L.ta?.[i]==null?'–':num(L.ta[i])+' °C','Temperatura do ar')+
+  cell(L.sst?.[i]==null?'–':num(L.sst[i])+' °C','Temperatura do mar*')+
+  `</div><p class="note" style="color:#4f6672">${isToday?'Valores de agora':'Valores ao meio-dia'}. *Temperatura do mar é estimativa do modelo, não medição na água.</p>`;
+}
 function drawHero(){
  const L=st.loc,p=curPlace();if(!L)return;const date=L.sun.time[st.day];const D=dayInfo(L,date);const v=VTXT[D.verdict];
  const why=[];
@@ -509,7 +534,7 @@ function drawHero(){
  if(D.verdict<2&&D.from)when=`<p><b>Melhor horário:</b> das ${esc(D.from)} às ${esc(D.to)}.</p>`;
  else if(D.verdict===2)when='<p>Não há 4 horas seguidas com mar aceitável entre 6h e 18h.</p>';
  const isle=p.isle!==0;
- $('big').innerHTML=`<span class="tag" style="background:${v.c}">${v.k}</span><h2>${v.t}</h2><p>${esc(why.join(' '))}</p>${when}<p class="note" style="color:#4f6672">Previsão para ${esc(p.n)}. Só orientação: confira sempre os avisos da Marinha.</p>`;
+ $('big').innerHTML=`<span class="tag" style="background:${v.c}">${v.k}</span><h2>${v.t}</h2><p>${esc(why.join(' '))}</p>${when}${stripHTML(L,date)}<p class="note" style="color:#4f6672">Previsão para ${esc(p.n)}. Só orientação: confira sempre os avisos da Marinha.</p>`;
  st.lastSide={p,D};
  $('side').innerHTML=`<div class="sideHead"><h3>${isle?'Melhor lado da ilha':'Costa mais protegida'}</h3><span class="sideWrap"><button id="sideInfoBtn" type="button" aria-label="Locais bons para hoje" aria-expanded="${sideInfoPinned}" aria-controls="sideInfo">i</button><span id="sideInfo" role="note" ${sideInfoPinned?'':'hidden'}>${sideInfoHTML(p,D)}</span></span></div><p style="margin:0 0 4px">Lado <b>${D.best.n}</b>, que fica de costas para o vento e para as ondas. Evite o lado <b>${D.worst.n}</b>.</p>${isleSvg(D)}<p class="note">Seta amarela: de onde vem o vento. Seta azul: de onde vêm as ondas. Toque no i para os locais bons de hoje.</p>`;
 }
