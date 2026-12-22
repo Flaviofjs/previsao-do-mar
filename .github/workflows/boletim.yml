@@ -1,24 +1,27 @@
 name: Atualizar boletim da Marinha
 on:
   schedule:
-    - cron: "7 * * * *"   # de hora em hora (UTC)
+    - cron: "7,27,47 * * * *"   # o GitHub pula muitas destas; ver scripts/ciclo_boletim.sh
   workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: [".github/workflows/boletim.yml", "scripts/atualizar_boletim.py", "scripts/ciclo_boletim.sh"]
 permissions:
   contents: write
+# Rodada manual: confere uma vez, na hora. As outras formam fila: uma roda, a seguinte espera.
+concurrency:
+  group: boletim-${{ github.event_name == 'workflow_dispatch' && 'manual' || 'continuo' }}
+  cancel-in-progress: false
 jobs:
   boletim:
     runs-on: ubuntu-latest
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python3 scripts/atualizar_boletim.py
-      - name: Commitar só se mudou
-        run: |
-          git config user.name "boletim-bot"
-          git config user.email "actions@github.com"
-          git add boletim.json
-          git diff --cached --quiet || git commit -m "boletim da Marinha atualizado"
-          git pull --rebase origin main
-          git push origin HEAD:main
+      - name: Conferir de hora em hora e publicar
+        run: bash scripts/ciclo_boletim.sh ${{ github.event_name == 'workflow_dispatch' && '1' || '6' }} 3600
