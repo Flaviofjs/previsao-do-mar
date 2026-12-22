@@ -1,30 +1,21 @@
 {
  "versao": 2,
  "fonte": "https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo",
- "conferido_em_utc": "2026-12-22T17:08:49+00:00",
+ "conferido_em_utc": "2026-12-22T19:31:14+00:00",
  "status": "ok",
  "areas": {
   "ALFA": {
    "status": "aviso",
    "avisos": [
     {
-     "texto": "AVISO NR 861/2026 AVISO DE MAR GROSSO/MUITO GROSSO EMITIDO ÀS 1700Z - SEX - 18/DEZ/2026 ÁREA OCEÂNICA ENTRE 31.5S050.5W, 32.5S044.5W, 31S043W E 29S048W A PARTIR DE 200000Z. ONDAS DE E/NE 3.0/4.0 METROS. VÁLIDO ATÉ 202100Z",
-     "valido_ate_utc": "2026-12-20T21:00:00+00:00"
-    },
-    {
-     "texto": "AVISO NR 863/2026 AVISO DE VENTO FORTE EMITIDO ÀS 1700Z - SEX - 18/DEZ/2026 ÁREA OCEÂNICA ENTRE 31S050.5W, 31.5S043.5W, 29S041W, 27S047W E 29S049W A PARTIR DE 191800Z. VENTO NE FORÇA 7 COM RAJADAS FORÇA 8. VÁLIDO ATÉ 201800Z",
-     "valido_ate_utc": "2026-12-20T18:00:00+00:00"
+     "texto": "AVISO NR 865/2026 AVISO DE VENTO FORTE EMITIDO ÀS 1400Z - TER - 22/DEZ/2026 ÁREA OCEÂNICA ENTRE 33.9S053W, 31S050W, 33S046W E 35.6S049W A PARTIR DE 231200Z. VENTO NE/NW FORÇA 7. VÁLIDO ATÉ 240000Z",
+     "valido_ate_utc": "2026-12-24T00:00:00+00:00"
     }
    ]
   },
   "BRAVO": {
-   "status": "aviso",
-   "avisos": [
-    {
-     "texto": "AVISO NR 863/2026 AVISO DE VENTO FORTE EMITIDO ÀS 1700Z - SEX - 18/DEZ/2026 ÁREA OCEÂNICA ENTRE 31S050.5W, 31.5S043.5W, 29S041W, 27S047W E 29S049W A PARTIR DE 191800Z. VENTO NE FORÇA 7 COM RAJADAS FORÇA 8. VÁLIDO ATÉ 201800Z",
-     "valido_ate_utc": "2026-12-20T18:00:00+00:00"
-    }
-   ]
+   "status": "sem_aviso",
+   "avisos": []
   },
   "CHARLIE": {
    "status": "sem_aviso",
@@ -53,10 +44,6 @@
   "SUL OCEÂNICA": {
    "status": "aviso",
    "avisos": [
-    {
-     "texto": "AVISO NR 862/2026 AVISO DE VENTO MUITO FORTE EMITIDO ÀS 1700Z - SEX - 18/DEZ/2026 ÁREA OCEÂNICA ENTRE 36S048W, 30S042W, 30S030W E 36S030W A PARTIR DE 201200Z. VENTO NE/N FORÇA 8. VÁLIDO ATÉ 220000Z",
-     "valido_ate_utc": "2026-12-22T00:00:00+00:00"
-    },
     {
      "texto": "AVISO NR 864/2026 AVISO DE VENTO MUITO FORTE EMITIDO ÀS 1200Z - SÁB - 19/DEZ/2026 ÁREA OCEÂNICA ENTRE 30S030W, 36S030W, 36S020W E 30S020W A PARTIR DE 211200Z. VENTO NE/NW RONDANDO PARA W/SW FORÇA 8 COM RAJADAS FORÇA 9. VÁLIDO ATÉ 230600Z",
      "valido_ate_utc": "2026-12-23T06:00:00+00:00"
