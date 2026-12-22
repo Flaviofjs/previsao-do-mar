@@ -65,6 +65,7 @@ h2{font-size:18px;margin:0 0 6px}
 <header><a href="index.html" style="color:#fff;text-decoration:none;font-weight:600;white-space:nowrap">← Previsão</a><h1>⚓ Alarme de âncora</h1><span id="pill" class="pill">Desligado</span></header>
 <main>
  <button id="bStopAlarm" class="alarm hidden">PARAR ALARME</button>
+ <button id="bMuteGps" class="alarm hidden" style="background:#a35b00">SILENCIAR AVISO DE GPS (5 min)</button>
  <div id="msgs"></div>
  <div class="msg warn">Usa o <b>GPS do celular</b>: permita a localização precisa. Deixe esta tela aberta com a vigia ligada — se fechar o app ou bloquear a tela, o navegador pode pausar o GPS e o alarme pode não tocar.</div>
  <button id="bPerm" class="primary hidden" style="margin:0">Permitir localização</button>
@@ -112,7 +113,7 @@ h2{font-size:18px;margin:0 0 6px}
    <li>Precisa do <b>GPS do celular</b> com localização precisa permitida para este site.</li>
    <li>Deixe esta tela aberta e o celular acordado. Com a vigia ligada, a tela tenta ficar acesa sozinha; se você fechar o app, trocar de tela por muito tempo ou bloquear o celular, o navegador pode pausar o GPS e o alarme pode não tocar. Não é igual a um app instalado da loja.</li>
    <li>Para evitar alarme falso, ele só toca depois de 3 leituras seguidas fora do raio, e ignora leituras com GPS ruim (precisão pior que ±25 m).</li>
-   <li>Se o GPS ficar ruim por 2 minutos, ou sumir por 1 minuto, chega um aviso com vibração (com a tela aberta).</li>
+   <li>Se o GPS sumir por 1 minuto com a vigia ligada, toca um aviso sonoro repetido (dois toques graves, diferente do alarme) até o sinal voltar. O botão <b>Silenciar aviso de GPS</b> cala por 5 minutos; se continuar sem GPS, volta a tocar. Se o GPS só ficar ruim por 2 minutos, chega um aviso com vibração (com a tela aberta).</li>
    <li>Depois de parar o alarme, ele volta a tocar em 1 minuto se o barco continuar fora do raio.</li>
    <li>O mapa e o vento precisam de internet. O alarme em si usa só o GPS: depois que a tela abriu, ele funciona sem internet.</li>
   </ul>
@@ -134,6 +135,9 @@ const WebAncora = (() => {
   let pos = null, watchId = null, outCount = 0, snoozeUntil = 0;
   let weakSince = 0, alertedWeak = false, alertedNoSignal = false;
   let audioCtx = null, beepTimer = null, vibTimer = null, wakeLock = null;
+  /* ponto 1: som repetido quando a vigia perde o GPS, com botão de silenciar */
+  let lostTimer = null, lostMuteUntil = 0, watchSince = Date.now();
+  const LOST_AFTER_S = 60, LOST_MUTE_MS = 300000;
 
   function persist(){
     try { localStorage.setItem(KEY, JSON.stringify(
@@ -180,6 +184,31 @@ const WebAncora = (() => {
     if (vibTimer) { clearInterval(vibTimer); vibTimer = null; }
     if (navigator.vibrate) navigator.vibrate(0);
   }
+  function lostBeep(){
+    /* som diferente do alarme de âncora: dois toques graves */
+    if (audioCtx) {
+      const t0 = audioCtx.currentTime;
+      [0, 0.5].forEach(off => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'square'; o.frequency.value = 520;
+        g.gain.setValueAtTime(0.0001, t0 + off);
+        g.gain.exponentialRampToValueAtTime(0.4, t0 + off + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + off + 0.4);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(t0 + off); o.stop(t0 + off + 0.42);
+      });
+    }
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  }
+  function startLost(){
+    if (lostTimer) return;
+    if (audioCtx && audioCtx.state === 'suspended') { try { audioCtx.resume(); } catch(e) {} }
+    lostBeep();
+    lostTimer = setInterval(lostBeep, 3000);
+  }
+  function stopLost(){
+    if (lostTimer) { clearInterval(lostTimer); lostTimer = null; }
+  }
   function notify(title, body){
     try {
       if ('Notification' in window && Notification.permission === 'granted')
@@ -200,6 +229,7 @@ const WebAncora = (() => {
   function triggerAlarm(){
     if (st.alarm) return;
     st.alarm = true;
+    stopLost();
     startSound();
     notify('⚓ Alarme de âncora', 'O barco saiu do raio de ' + st.radius + ' m da âncora.');
   }
@@ -238,22 +268,28 @@ const WebAncora = (() => {
       {enableHighAccuracy: true, maximumAge: 1000, timeout: 20000});
   }
   /* avisos de GPS fraco / sem sinal, com a tela aberta */
-  setInterval(() => {
-    if (!st.armed) return;
-    const age = pos ? (Date.now() - pos.ts) / 1000 : 1e9;
-    if (age > 60) {
+  function checkSignal(){
+    if (!st.armed) { stopLost(); return; }
+    /* sem leitura nenhuma desde que a vigia começou conta a partir do início dela */
+    const ref = pos ? Math.max(pos.ts, 0) : watchSince;
+    const age = (Date.now() - ref) / 1000;
+    if (age > LOST_AFTER_S) {
       if (!alertedNoSignal) {
         alertedNoSignal = true;
-        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
         notify('⚓ Sem GPS', 'A vigia da âncora está sem sinal de GPS.');
       }
-    } else alertedNoSignal = false;
+      if (!st.alarm && Date.now() >= lostMuteUntil) startLost();
+      else stopLost();
+    } else {
+      alertedNoSignal = false; lostMuteUntil = 0; stopLost();
+    }
     if (weakSince && Date.now() - weakSince > 120000 && !alertedWeak) {
       alertedWeak = true;
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
       notify('⚓ GPS fraco', 'Precisão ruim há 2 minutos: o alarme não dispara assim.');
     }
-  }, 5000);
+  }
+  setInterval(checkSignal, 5000);
 
   if (navigator.permissions && navigator.permissions.query) {
     navigator.permissions.query({name: 'geolocation'}).then(r => {
@@ -275,7 +311,9 @@ const WebAncora = (() => {
         acc: pos ? pos.acc : undefined, age,
         dist: dist(), max: st.max, track: st.track,
         noSignal: st.armed && (!pos || age > 60),
-        weak: st.armed && !!pos && pos.acc > 25
+        weak: st.armed && !!pos && pos.acc > 25,
+        gpsLostSound: !!lostTimer,
+        gpsMuted: st.armed && Date.now() < lostMuteUntil
       });
     },
     setRadius(v){ st.radius = v; persist(); },
@@ -290,6 +328,7 @@ const WebAncora = (() => {
     arm(){
       unlockAudio(); ensureWatch();
       st.armed = true; outCount = 0; snoozeUntil = 0;
+      watchSince = Date.now(); lostMuteUntil = 0;
       const d = dist(); st.max = d || 0;
       persist(); keepAwake();
       try {
@@ -299,8 +338,14 @@ const WebAncora = (() => {
     },
     disarm(){
       st.armed = false; st.alarm = false; outCount = 0;
-      stopSound(); releaseAwake(); persist();
+      stopSound(); stopLost(); lostMuteUntil = 0; releaseAwake(); persist();
     },
+    muteGps(){
+      /* silencia o aviso de GPS por 5 min; se continuar sem GPS, volta a tocar */
+      lostMuteUntil = Date.now() + LOST_MUTE_MS;
+      stopLost();
+    },
+    _checkSignal: checkSignal, /* usado pelo teste */
     stopAlarm(){
       st.alarm = false; outCount = 0;
       snoozeUntil = Date.now() + 60000; /* volta em 1 min se continuar fora */
@@ -347,6 +392,7 @@ $('bArm').onclick = () => {
 };
 $('bDisarm').onclick = () => { if (A && confirm('Desligar a vigia da âncora?')) { A.disarm(); setTimeout(tick, 400); } };
 $('bStopAlarm').onclick = () => { if (A) A.stopAlarm(); setTimeout(tick, 300); };
+$('bMuteGps').onclick = () => { if (A && A.muteGps) A.muteGps(); setTimeout(tick, 300); };
 $('bTest').onclick = () => A && A.testAlarm();
 $('bPerm').onclick = () => A && A.askLocation();
 
@@ -376,6 +422,7 @@ function tick(){
   else { pill.textContent = 'Desligado'; pill.className = 'pill'; }
 
   $('bStopAlarm').classList.toggle('hidden', !S.alarm);
+  $('bMuteGps').classList.toggle('hidden', !S.gpsLostSound);
   $('bArm').classList.toggle('hidden', !!S.armed);
   $('bDisarm').classList.toggle('hidden', !S.armed);
   $('bPerm').classList.toggle('hidden', !!S.perm);
