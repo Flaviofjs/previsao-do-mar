@@ -525,8 +525,12 @@ function stripHTML(L,date){
   `</div><p class="note" style="color:#4f6672">${isToday?'Valores de agora':'Valores ao meio-dia'}. *Temperatura do mar é estimativa do modelo, não medição na água.</p>`;
 }
 function drawHero(){
- const L=st.loc,p=curPlace();if(!L)return;const date=L.sun.time[st.day];const D=dayInfo(L,date);const v=VTXT[D.verdict];
+ const L=st.loc,p=curPlace();if(!L)return;const date=L.sun.time[st.day];const D=dayInfo(L,date);
+ const pa=AREAS.find(x=>x.id===areaFor(p.lat,p.lon));
+ const vb=vereditoComBoletim(D.verdict,estadoBoletim(boletim,pa.name,Date.now()),date);
+ const v=VTXT[vb.verdict];
  const why=[];
+ if(vb.motivo)why.push(vb.motivo);
  why.push(`Vento de ${card(D.wDir)} até ${num(D.wMax)} nós (rajadas de ${num(D.gMax)}), ondas de ${card(D.vDir)} até ${num(D.hMax,1)} m.`);
  if(D.thunder)why.push('Há risco de trovoada: com raio, fique em terra.');
  else if(D.rain>=60)why.push(`Chance de chuva alta (${num(D.rain)}%).`);
@@ -616,31 +620,50 @@ async function loadBulletin(){
   const r=await fetch('boletim.json',{cache:'no-store'});
   if(r.ok) boletim=await r.json();
  }catch(e){boletim=null}
+ drawHero(); // o veredito depende do boletim
  drawBulletin();
+}
+// Regra "não sei, nunca verde": formato v2 traz status por área e validade de cada aviso.
+// Formato antigo (lista de textos) = validade desconhecida, então aviso listado segue vermelho.
+// Retorna st: 'aviso' | 'vencido' | 'sem_aviso' | 'nao_sei' | 'atrasado' (boletim ausente ou com 3 h ou mais).
+function estadoBoletim(b,nomeArea,agora){
+ const idadeH=b?(agora-Date.parse(b.conferido_em_utc))/36e5:NaN;
+ if(!b||!(idadeH<3))return {st:'atrasado',vigentes:[],vencidos:0};
+ const NOME=nomeArea.toUpperCase();
+ let areaSt,lista=[];
+ if(b.versao===2){
+  const ar=(b.areas||{})[NOME];
+  areaSt=(b.status!=='ok'||!ar)?'nao_sei':ar.status;
+  lista=(ar&&ar.avisos)||[];
+ }else{
+  lista=((b.avisos_por_area||{})[NOME]||[]).map(t=>({texto:t,valido_ate_utc:null}));
+  areaSt=lista.length?'aviso':'sem_aviso';
+ }
+ if(areaSt!=='aviso'&&areaSt!=='sem_aviso')return {st:'nao_sei',vigentes:[],vencidos:0};
+ const vigentes=lista.filter(x=>{const v=x.valido_ate_utc?Date.parse(x.valido_ate_utc):NaN;return isNaN(v)||v>agora});
+ const vencidos=lista.length-vigentes.length;
+ if(areaSt==='aviso'&&!lista.length)return {st:'nao_sei',vigentes:[],vencidos:0};
+ return {st:vigentes.length?'aviso':vencidos?'vencido':'sem_aviso',vigentes,vencidos};
+}
+// Ponto 2: o veredito nunca fica "Bom para sair" com aviso valendo no dia ou sem confirmação do boletim.
+// Aviso sem validade legível vale para qualquer dia. Rebaixa para "Atenção" (nível 1); se já era pior, mantém.
+function vereditoComBoletim(verdict,eb,dia){
+ const iniDia=Date.parse(dia+'T00:00:00-03:00');
+ let motivo=null;
+ if(eb.st==='aviso'&&eb.vigentes.some(x=>{const v=x.valido_ate_utc?Date.parse(x.valido_ate_utc):NaN;return isNaN(v)||v>iniDia}))
+  motivo='Há aviso de mau tempo da Marinha valendo para a área neste dia.';
+ else if(eb.st==='nao_sei'||eb.st==='atrasado')
+  motivo='Não consegui confirmar os avisos de mau tempo da Marinha para a área.';
+ return {verdict:motivo&&verdict<1?1:verdict,motivo};
 }
 function drawBulletin(){
  const p=curPlace(),a=AREAS.find(x=>x.id===areaFor(p.lat,p.lon));
  let body='';
- const idadeH=boletim?(Date.now()-Date.parse(boletim.conferido_em_utc))/36e5:1e9;
- // Regra "não sei, nunca verde": formato v2 traz status por área e validade de cada aviso.
- // Formato antigo (lista de textos) = validade desconhecida, então aviso listado segue vermelho.
- const NOME=a.name.toUpperCase();
- let areaSt=null,lista=[];
- if(boletim&&boletim.versao===2){
-  const ar=(boletim.areas||{})[NOME];
-  areaSt=(boletim.status!=='ok'||!ar)?'nao_sei':ar.status;
-  lista=(ar&&ar.avisos)||[];
- }else if(boletim){
-  lista=((boletim.avisos_por_area||{})[NOME]||[]).map(t=>({texto:t,valido_ate_utc:null}));
-  areaSt=lista.length?'aviso':'sem_aviso';
- }
- const agora=Date.now();
- const vigentes=lista.filter(x=>{const v=x.valido_ate_utc?Date.parse(x.valido_ate_utc):NaN;return isNaN(v)||v>agora});
- const vencidos=lista.length-vigentes.length;
- if(boletim && idadeH<3 && areaSt==='nao_sei'){
+ const eb=estadoBoletim(boletim,a.name,Date.now()),vigentes=eb.vigentes,vencidos=eb.vencidos;
+ if(eb.st==='nao_sei'){
   body=`<span class="tag unknown">Não consegui confirmar o aviso aqui</span>
   <p>A página da Marinha foi lida, mas não reconheci os avisos da área ${a.name} com segurança. Este site não afirma se há ou não aviso vigente. Confira nos links oficiais abaixo antes de sair.</p>`;
- }else if(boletim && idadeH<3){
+ }else if(eb.st!=='atrasado'){
   const hora=new Date(boletim.conferido_em_utc).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   if(vigentes.length){
    body=`<span class="tag bad">Há aviso de mau tempo para a área ${a.name}</span>`+
