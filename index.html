@@ -622,13 +622,33 @@ function drawBulletin(){
  const p=curPlace(),a=AREAS.find(x=>x.id===areaFor(p.lat,p.lon));
  let body='';
  const idadeH=boletim?(Date.now()-Date.parse(boletim.conferido_em_utc))/36e5:1e9;
- if(boletim && idadeH<3){
-  const lista=(boletim.avisos_por_area||{})[a.name.toUpperCase()]||[];
+ // Regra "não sei, nunca verde": formato v2 traz status por área e validade de cada aviso.
+ // Formato antigo (lista de textos) = validade desconhecida, então aviso listado segue vermelho.
+ const NOME=a.name.toUpperCase();
+ let areaSt=null,lista=[];
+ if(boletim&&boletim.versao===2){
+  const ar=(boletim.areas||{})[NOME];
+  areaSt=(boletim.status!=='ok'||!ar)?'nao_sei':ar.status;
+  lista=(ar&&ar.avisos)||[];
+ }else if(boletim){
+  lista=((boletim.avisos_por_area||{})[NOME]||[]).map(t=>({texto:t,valido_ate_utc:null}));
+  areaSt=lista.length?'aviso':'sem_aviso';
+ }
+ const agora=Date.now();
+ const vigentes=lista.filter(x=>{const v=x.valido_ate_utc?Date.parse(x.valido_ate_utc):NaN;return isNaN(v)||v>agora});
+ const vencidos=lista.length-vigentes.length;
+ if(boletim && idadeH<3 && areaSt==='nao_sei'){
+  body=`<span class="tag unknown">Não consegui confirmar o aviso aqui</span>
+  <p>A página da Marinha foi lida, mas não reconheci os avisos da área ${a.name} com segurança. Este site não afirma se há ou não aviso vigente. Confira nos links oficiais abaixo antes de sair.</p>`;
+ }else if(boletim && idadeH<3){
   const hora=new Date(boletim.conferido_em_utc).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-  if(lista.length){
+  if(vigentes.length){
    body=`<span class="tag bad">Há aviso de mau tempo para a área ${a.name}</span>`+
-    lista.map(t=>`<blockquote>${esc(t)}</blockquote>`).join('')+
+    vigentes.map(x=>`<blockquote>${esc(x.texto)}</blockquote>`).join('')+
     `<p class="note">Conferido na fonte oficial em ${hora}. Confira no link oficial antes de sair.</p>`;
+  }else if(vencidos){
+   body=`<span class="tag ok">Sem aviso vigente para a área ${a.name}</span>
+   <p>${vencidos===1?'O aviso listado já venceu':'Os '+vencidos+' avisos listados já venceram'} (validade lida no próprio aviso), na conferência de ${hora}. Confira no link oficial antes de sair.</p>`;
   }else{
    body=`<span class="tag ok">Sem aviso de mau tempo para a área ${a.name}</span>
    <p>Nenhum aviso listado para a área ${a.name} na conferência de ${hora} (fonte oficial da Marinha, atualização automática de hora em hora).</p>`;
