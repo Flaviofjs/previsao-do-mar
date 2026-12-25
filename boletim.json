@@ -1,12 +1,17 @@
 {
  "versao": 2,
  "fonte": "https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo",
- "conferido_em_utc": "2026-12-25T10:48:15+00:00",
+ "conferido_em_utc": "2026-12-25T13:33:26+00:00",
  "status": "ok",
  "areas": {
   "ALFA": {
-   "status": "sem_aviso",
-   "avisos": []
+   "status": "aviso",
+   "avisos": [
+    {
+     "texto": "AVISO NR 867/2026 AVISO DE VENTO FORTE EMITIDO ÀS 1100Z - SEX - 25/DEZ/2026 ÁREA OCEÂNICA ENTRE 31S043W, 36S048W, 34S053W E 29S049W A PARTIR DE 260000Z. VENTO NE/N FORÇA 7 COM RAJADAS FORÇA 8. VÁLIDO ATÉ 270300Z",
+     "valido_ate_utc": "2026-12-27T03:00:00+00:00"
+    }
+   ]
   },
   "BRAVO": {
    "status": "sem_aviso",
@@ -40,8 +45,8 @@
    "status": "aviso",
    "avisos": [
     {
-     "texto": "AVISO NR 859/2026 AVISO DE VENTO MUITO FORTE EMITIDO ÀS 1300Z - SEG - 14/DEZ/2026 ÁREA OCEÂNICA ENTRE 36S043W, 32S043W, 32S020W E 36S020W A PARTIR DE 151200Z. VENTO NE/NW RONDANDO PARA W/SW FORÇA 8 COM RAJADAS FORÇA 9. VÁLIDO ATÉ 171200Z",
-     "valido_ate_utc": "2026-12-17T12:00:00+00:00"
+     "texto": "AVISO NR 866/2026 AVISO DE VENTO MUITO FORTE EMITIDO ÀS 1100Z - SEX - 25/DEZ/2026 ÁREA OCEÂNICA ENTRE 32S044W, 36S048W, 36S030W E 32S030W A PARTIR DE 261200Z. VENTO NE/N FORÇA 8. VÁLIDO ATÉ 280000Z",
+     "valido_ate_utc": "2026-12-28T00:00:00+00:00"
     }
    ]
   },
