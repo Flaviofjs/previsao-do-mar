@@ -1,7 +1,7 @@
 {
  "versao": 2,
  "fonte": "https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo",
- "conferido_em_utc": "2026-12-26T14:30:33+00:00",
+ "conferido_em_utc": "2026-12-26T15:30:35+00:00",
  "status": "ok",
  "areas": {
   "ALFA": {
@@ -47,6 +47,14 @@
     {
      "texto": "AVISO NR 866/2026 AVISO DE VENTO MUITO FORTE EMITIDO ÀS 1100Z - SEX - 25/DEZ/2026 ÁREA OCEÂNICA ENTRE 32S044W, 36S048W, 36S030W E 32S030W A PARTIR DE 261200Z. VENTO NE/N FORÇA 8. VÁLIDO ATÉ 280000Z",
      "valido_ate_utc": "2026-12-28T00:00:00+00:00"
+    },
+    {
+     "texto": "AVISO NR 868/2026 AVISO DE MAR MUITO GROSSO EMITIDO ÀS 1300Z - SÁB - 26/DEZ/2026 ÁREA OCEÂNICA ENTRE 33S030W, 33S020W, 36S020W E 36S030W A PARTIR DE 280000Z. ONDAS DE SW/SE 4.0/4.5 METROS. VÁLIDO ATÉ 290000Z",
+     "valido_ate_utc": "2026-12-29T00:00:00+00:00"
+    },
+    {
+     "texto": "AVISO NR 869/2026 AVISO DE VENTO MUITO FORTE EMITIDO ÀS 1300Z - SÁB - 26/DEZ/2026 ÁREA OCEÂNICA ENTRE 31S030W, 36S030W, 36S020W E 31S020W A PARTIR DE 270600Z. VENTO N/NW RONDANDO PARA W/SW, FORÇA 8 COM RAJADAS. VÁLIDO ATÉ 281200Z",
+     "valido_ate_utc": "2026-12-28T12:00:00+00:00"
     }
    ]
   },
