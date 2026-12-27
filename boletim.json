@@ -1,15 +1,15 @@
 {
  "versao": 2,
  "fonte": "https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo",
- "conferido_em_utc": "2026-12-27T12:42:54+00:00",
+ "conferido_em_utc": "2026-12-27T13:46:58+00:00",
  "status": "ok",
  "areas": {
   "ALFA": {
    "status": "aviso",
    "avisos": [
     {
-     "texto": "AVISO NR 867/2026 AVISO DE VENTO FORTE EMITIDO ÀS 1100Z - SEX - 25/DEZ/2026 ÁREA OCEÂNICA ENTRE 31S043W, 36S048W, 34S053W E 29S049W A PARTIR DE 260000Z. VENTO NE/N FORÇA 7 COM RAJADAS FORÇA 8. VÁLIDO ATÉ 270300Z",
-     "valido_ate_utc": "2026-12-27T03:00:00+00:00"
+     "texto": "AVISO NR 870/2026 AVISO DE VENTO FORTE EMITIDO ÀS 1200Z - DOM - 27/DEZ/2026 ÁREA COSTEIRA ENTRE RIO GRANDE/RS E LAGUNA/SC ATÉ 200MN DA COSTA A PARTIR DE 281800Z. VENTO NE/N FORÇA 7 COM RAJADAS FORÇA 8. VÁLIDO ATÉ 291200Z",
+     "valido_ate_utc": "2026-12-29T12:00:00+00:00"
     }
    ]
   },
