@@ -1,25 +1,30 @@
 {
  "versao": 2,
  "fonte": "https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo",
- "conferido_em_utc": "2026-12-29T13:43:41+00:00",
+ "conferido_em_utc": "2026-12-29T14:43:44+00:00",
  "status": "ok",
  "areas": {
   "ALFA": {
    "status": "aviso",
    "avisos": [
     {
-     "texto": "AVISO NR 870/2026 AVISO DE VENTO FORTE EMITIDO ÀS 1200Z - DOM - 27/DEZ/2026 ÁREA COSTEIRA ENTRE RIO GRANDE/RS E LAGUNA/SC ATÉ 200MN DA COSTA A PARTIR DE 281800Z. VENTO NE/N FORÇA 7 COM RAJADAS FORÇA 8. VÁLIDO ATÉ 291200Z",
-     "valido_ate_utc": "2026-12-29T12:00:00+00:00"
-    },
-    {
      "texto": "AVISO NR 871/2026 AVISO DE VENTO FORTE EMITIDO ÀS 1300Z - SEG - 28/DEZ/2026 ÁREA COSTEIRA ENTRE RIO GRANDE/RS E LAGUNA/SC ATÉ 300MN DA COSTA A PARTIR DE 301500Z. VENTO NW/SW FORÇA 7 COM RAJADAS FORÇA 8. VÁLIDO ATÉ 311200Z",
      "valido_ate_utc": "2026-12-31T12:00:00+00:00"
+    },
+    {
+     "texto": "AVISO NR 874/2026 AVISO DE VENTO FORTE EMITIDO ÀS 1400Z - TER - 29/DEZ/2026 ÁREA OCEÂNICA ENTRE 36S048W, 31S043W, 29S049W E 34S053W A PARTIR DE 291300Z. VENTO NE/N FORÇA 7 COM RAJADAS FORÇA 8. VÁLIDO ATÉ 301500Z",
+     "valido_ate_utc": "2026-12-30T15:00:00+00:00"
     }
    ]
   },
   "BRAVO": {
-   "status": "sem_aviso",
-   "avisos": []
+   "status": "aviso",
+   "avisos": [
+    {
+     "texto": "AVISO NR 873/2026 AVISO DE VENTO FORTE EMITIDO ÀS 1400Z - TER - 29/DEZ/2026 ÁREA OCEÂNICA ENTRE 28.5S048W, 23S042W, 26S038W E 31S043W A PARTIR DE 301200Z. VENTO NE/N FORÇA 7. VÁLIDO ATÉ 311200Z",
+     "valido_ate_utc": "2026-12-31T12:00:00+00:00"
+    }
+   ]
   },
   "CHARLIE": {
    "status": "sem_aviso",
@@ -49,8 +54,8 @@
    "status": "aviso",
    "avisos": [
     {
-     "texto": "AVISO NR 868/2026 AVISO DE MAR MUITO GROSSO EMITIDO ÀS 1300Z - SÁB - 26/DEZ/2026 ÁREA OCEÂNICA ENTRE 33S030W, 33S020W, 36S020W E 36S030W A PARTIR DE 280000Z. ONDAS DE SW/SE 4.0/4.5 METROS. VÁLIDO ATÉ 290000Z",
-     "valido_ate_utc": "2026-12-29T00:00:00+00:00"
+     "texto": "AVISO NR 872/2026 AVISO DE VENTO MUITO FORTE EMITIDO ÀS 1400Z - TER - 29/DEZ/2026 ÁREA OCEÂNICA ENTRE 36S048W, 30S042W, 30S030W E 36S030W A PARTIR DE 310000Z. VENTO NW/SW FORÇA 8. VÁLIDO ATÉ 010000Z",
+     "valido_ate_utc": "2027-01-01T00:00:00+00:00"
     }
    ]
   },
