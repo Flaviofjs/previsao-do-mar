@@ -1,55 +1,60 @@
 {
  "versao": 2,
  "fonte": "https://www.marinha.mil.br/chm/dados-do-smm-avisos-de-mau-tempo/avisos-de-mau-tempo",
- "conferido_em_utc": "2027-01-01T09:28:32+00:00",
- "status": "nao_sei",
+ "conferido_em_utc": "2027-01-01T12:41:34+00:00",
+ "status": "ok",
  "areas": {
   "ALFA": {
-   "status": "nao_sei",
+   "status": "sem_aviso",
    "avisos": []
   },
   "BRAVO": {
-   "status": "nao_sei",
+   "status": "sem_aviso",
    "avisos": []
   },
   "CHARLIE": {
-   "status": "nao_sei",
+   "status": "sem_aviso",
    "avisos": []
   },
   "DELTA": {
-   "status": "nao_sei",
+   "status": "sem_aviso",
    "avisos": []
   },
   "ECHO": {
-   "status": "nao_sei",
+   "status": "sem_aviso",
    "avisos": []
   },
   "FOXTROT": {
-   "status": "nao_sei",
+   "status": "sem_aviso",
    "avisos": []
   },
   "GOLF": {
-   "status": "nao_sei",
+   "status": "sem_aviso",
    "avisos": []
   },
   "HOTEL": {
-   "status": "nao_sei",
+   "status": "sem_aviso",
    "avisos": []
   },
   "SUL OCEÂNICA": {
-   "status": "nao_sei",
-   "avisos": []
+   "status": "aviso",
+   "avisos": [
+    {
+     "texto": "AVISO NR 859/2026 AVISO DE VENTO MUITO FORTE EMITIDO ÀS 1300Z - SEG - 14/DEZ/2026 ÁREA OCEÂNICA ENTRE 36S043W, 32S043W, 32S020W E 36S020W A PARTIR DE 151200Z. VENTO NE/NW RONDANDO PARA W/SW FORÇA 8 COM RAJADAS FORÇA 9. VÁLIDO ATÉ 171200Z",
+     "valido_ate_utc": "2026-12-17T12:00:00+00:00"
+    }
+   ]
   },
   "NORTE OCEÂNICA": {
-   "status": "nao_sei",
+   "status": "sem_aviso",
    "avisos": []
   },
   "SUDESTE OCEÂNICA": {
-   "status": "nao_sei",
+   "status": "sem_aviso",
    "avisos": []
   },
   "LESTE OCEÂNICA": {
-   "status": "nao_sei",
+   "status": "sem_aviso",
    "avisos": []
   }
  }
